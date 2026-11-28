@@ -292,8 +292,9 @@ function App() {
           </div>
 
 
-          <CreatePostForm key={auth.user?.id ?? 'visitante'}
+          <CreatePostForm key={`${auth.user?.id ?? 'visitante'}-${community?.id ?? 'all'}`}
             token={auth.token}
+            initialCommunityId={community?.id}
             onCreated={refresh}
           />
 

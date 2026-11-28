@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import './CreatePostForm.css'
 
-function CreatePostForm({ token, onCreated }) {
+function CreatePostForm({ token, initialCommunityId, onCreated }) {
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [contenido, setContenido] = useState('')
@@ -14,7 +14,9 @@ function CreatePostForm({ token, onCreated }) {
 
   const [categorias,setCategorias] = useState([])
   const [comunidades, setComunidades] = useState([])
-  const [comunidadId, setComunidadId] = useState('')
+  const [comunidadId, setComunidadId] = useState(
+    initialCommunityId ? String(initialCommunityId) : '',
+  )
 
   useEffect(() => {
     if (!mostrarFormulario) return
@@ -143,7 +145,6 @@ function CreatePostForm({ token, onCreated }) {
           className="publicacion-boton"
           onClick={() => {
             setComunidades([])
-            setComunidadId('')
             setMostrarFormulario(!mostrarFormulario)
             setError('')
             setExito('')

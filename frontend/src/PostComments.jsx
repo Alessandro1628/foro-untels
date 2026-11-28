@@ -4,6 +4,74 @@ import ContentActions from './ContentActions'
 import BookPicker from './BookPicker'
 import './PostComments.css'
 
+function buildCommentTree(comments) {
+  const nodes = comments.map((comment) => ({ ...comment, replies: [] }))
+  const byId = new Map(nodes.map((comment) => [String(comment.id), comment]))
+  const roots = []
+
+  for (const comment of nodes) {
+    const parent = comment.parentId == null ? null : byId.get(String(comment.parentId))
+    if (parent && parent !== comment) parent.replies.push(comment)
+    else roots.push(comment)
+  }
+
+  return roots
+}
+
+function CommentItem({ comment, comments, postId, token, userId, withdrawn, onReply, onChange, formatDate }) {
+  const parent = comment.parentId == null
+    ? null
+    : comments.find((item) => String(item.id) === String(comment.parentId))
+
+  return (
+    <div className="comentario-hilo">
+      <div className="comentario-tarjeta">
+        <div className="comentario-cabecera">
+          <strong>👤 {comment.authorName || 'Usuario'}</strong>
+          <span>{formatDate(comment.createdAt)}</span>
+        </div>
+        {parent && <p className="comentario-en-respuesta">En respuesta a {parent.authorName || 'Usuario'}</p>}
+        <p>{comment.content}</p>
+        {comment.bookId && (
+          <a href={'https://books.google.com/books?id=' + encodeURIComponent(comment.bookId)}
+            target="_blank" rel="noreferrer">{comment.bookTitle}</a>
+        )}
+        {token && !withdrawn && (
+          <button type="button" onClick={() => onReply(comment)}>
+            Responder a este comentario
+          </button>
+        )}
+        <ContentActions
+          isComment
+          postId={postId}
+          token={token}
+          userId={userId}
+          item={comment}
+          onChange={onChange}
+        />
+      </div>
+      {comment.replies.length > 0 && (
+        <div className="comentario-respuestas">
+          {comment.replies.map((reply) => (
+            <CommentItem
+              key={reply.id}
+              comment={reply}
+              comments={comments}
+              postId={postId}
+              token={token}
+              userId={userId}
+              withdrawn={withdrawn}
+              onReply={onReply}
+              onChange={onChange}
+              formatDate={formatDate}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function PostComments({ postId, token, userId, withdrawn, onThreadChange }) {
   const [abierto, setAbierto] = useState(false)
   const [comentarios, setComentarios] = useState([])
@@ -19,6 +87,7 @@ function PostComments({ postId, token, userId, withdrawn, onThreadChange }) {
   const [mensaje, setMensaje] = useState('')
 
   const [recargar, setRecargar] = useState(0)
+  const hilos = buildCommentTree(comentarios)
 
   // Consultar comentarios cuando se abre la seccion
   useEffect(() => {
@@ -203,29 +272,22 @@ function PostComments({ postId, token, userId, withdrawn, onThreadChange }) {
             </p>
           ) : (
             <div className="comentarios-lista">
-              {comentarios.map((comentario) => (
-                <div
-                  className="comentario-tarjeta"
+              {hilos.map((comentario) => (
+                <CommentItem
                   key={comentario.id}
-                >
-                  <div className="comentario-cabecera">
-                    <strong>
-                      👤 {comentario.authorName || 'Usuario'}
-                    </strong>
-
-                    <span>
-                      {formatearFecha(comentario.createdAt)}
-                    </span>
-                  </div>
-
-                  {comentario.parentId && <blockquote>En respuesta a #{comentario.parentId}: {comentarios.find(c=>c.id===comentario.parentId)?.content || 'Comentario no disponible'}</blockquote>}
-                  <p>{comentario.content}</p>
-                  {comentario.bookId && <a href={'https://books.google.com/books?id=' + encodeURIComponent(comentario.bookId)}
-                    target="_blank" rel="noreferrer">{comentario.bookTitle}</a>}
-                  {token && !withdrawn && <button onClick={()=>{setParent(comentario);document.getElementById('comentario-'+postId)?.focus()}}>Responder a este comentario</button>}
-                  <ContentActions isComment postId={postId} token={token} userId={userId} item={comentario}
-                    onChange={() => { setRecargar(n => n + 1); onThreadChange() }} />
-                </div>
+                  comment={comentario}
+                  comments={comentarios}
+                  postId={postId}
+                  token={token}
+                  userId={userId}
+                  withdrawn={withdrawn}
+                  onReply={(item) => {
+                    setParent(item)
+                    document.getElementById('comentario-' + postId)?.focus()
+                  }}
+                  onChange={() => { setRecargar(n => n + 1); onThreadChange() }}
+                  formatDate={formatearFecha}
+                />
               ))}
             </div>
           )}

@@ -36,6 +36,23 @@
   gap: 12px;
 }
 
+.comentario-hilo {
+  min-width: 0;
+}
+
+.comentario-respuestas {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0 20px;
+  padding-left: 14px;
+  border-left: 2px solid #dce6f2;
+}
+
+.comentario-en-respuesta {
+  color: #718099 !important;
+  font-size: 11px !important;
+}
+
 .comentario-tarjeta {
   position: relative;
   background: #f6f8fc;
@@ -167,6 +184,11 @@
   .comentario-cabecera {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .comentario-respuestas {
+    margin-left: 8px;
+    padding-left: 9px;
   }
 
   .comentarios-publicar {
