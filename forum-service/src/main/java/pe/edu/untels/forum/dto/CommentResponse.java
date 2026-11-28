@@ -11,6 +11,8 @@ public record CommentResponse(
 
         Long authorId,
 
+        String authorName,
+
         String content,
 
         String status,

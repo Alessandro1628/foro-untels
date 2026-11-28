@@ -9,7 +9,7 @@
 .auth-fondo {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 2100;
   background: rgba(10, 20, 38, 0.7);
   display: flex;
   align-items: center;
@@ -129,6 +129,29 @@
   color: #245eab;
   font-weight: bold;
   cursor: pointer;
+}
+
+.auth-recuperacion {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.auth-recuperacion button {
+  border: 0;
+  background: transparent;
+  color: #526176;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-recuperacion button:hover {
+  color: #245eab;
+  text-decoration: underline;
+  box-shadow: none;
+  transform: none;
 }
 
 .auth-error,

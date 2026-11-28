@@ -14,9 +14,10 @@ export function useRows(path, token, revision = 0) {
       .catch((err) => finish([], err.message))
     return () => controller.abort()
   }, [path, token, revision])
-  return result?.path === path && result?.token === token && result?.revision === revision
-    ? result
-    : { rows: [], error: '', loading: Boolean(path) }
+  if (result?.path === path && result?.token === token && result?.revision === revision) return result
+  if (result?.path === path && result?.token === token)
+    return { ...result, revision, loading: Boolean(path) }
+  return { rows: [], error: '', loading: Boolean(path) }
 }
 
 export function useActions(token) {

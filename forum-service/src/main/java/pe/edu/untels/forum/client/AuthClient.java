@@ -6,6 +6,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.server.ResponseStatusException;
@@ -83,6 +84,22 @@ public class AuthClient {
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "Auth Service no disponible"
             );
+        }
+    }
+
+    public String getPublicName(Long userId) {
+        if (userId == null) return null;
+
+        try {
+            AuthUserResponse user = restClient.get()
+                    .uri("/api/v1/auth/users/{id}", userId)
+                    .retrieve()
+                    .body(AuthUserResponse.class);
+            return user == null || user.fullName() == null || user.fullName().isBlank()
+                    ? null
+                    : user.fullName().trim();
+        } catch (RestClientException ex) {
+            return null;
         }
     }
 }

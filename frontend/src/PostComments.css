@@ -37,6 +37,7 @@
 }
 
 .comentario-tarjeta {
+  position: relative;
   background: #f6f8fc;
   border: 1px solid #e6ecf4;
   padding: 15px;
@@ -49,6 +50,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  padding-right: 42px;
 }
 
 .comentario-cabecera strong {

@@ -17,6 +17,13 @@ import './App.css'
 
 function App() {
   const [auth, setAuth] = useState({ user: null, token: null })
+  const [logoutModal, setLogoutModal] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [loadingShell, setLoadingShell] = useState(() =>
+    Boolean(sessionStorage.getItem('foro.session'))
+  )
+  const [markOverrides, setMarkOverrides] = useState({})
+  const [markingIds, setMarkingIds] = useState({})
   const [view, setView] = useState('foro')
   const [restoreAttempt, setRestoreAttempt] = useState(0)
   const [restoreError, setRestoreError] = useState('')
@@ -28,10 +35,12 @@ function App() {
       if (sessionStorage.getItem('foro.session') === token) {
         setAuth({ user, token }); setRestoreError('')
       }
+      setLoadingShell(false)
     }).catch(e => {
       if (controller.signal.aborted || sessionStorage.getItem('foro.session') !== token) return
       if (e.status === 401) sessionStorage.removeItem('foro.session')
       else setRestoreError('No se pudo recuperar el perfil.')
+      setLoadingShell(false)
     })
     return () => controller.abort()
   }, [restoreAttempt])
@@ -42,11 +51,16 @@ function App() {
     setAuth(session)
   }
   function logout() {
-    if (!window.confirm('¿Cerrar sesión? Tu sesión actual se eliminará de este navegador.')) return
+    setLogoutModal(true)
+  }
+  function confirmarLogout() {
     sessionStorage.removeItem('foro.session')
     setAuth({ user: null, token: null })
     setView('foro')
-    setScope('ALL'); setCommunity(null); setFeedError('')
+    setScope('ALL')
+    setCommunity(null)
+    setFeedError('')
+    setLogoutModal(false)
   }
   function refresh() { setReloadKey(n => n + 1) }
 
@@ -55,18 +69,57 @@ function App() {
   const [community,setCommunity] = useState(null)
   const [feedError,setFeedError] = useState('')
   async function mark(id, kind, remove=false) {
+    if (markingIds[String(id)]) return
+    const key = String(id)
+    const current = feed.rows.find(post => String(post.id) === key)
+    const override = markOverrides[key]
+    const effective = override ? { ...current, ...override } : current
+    const effectiveVoted = Boolean(effective?.voted)
+    const baseVotes = Number(effective?.votes || 0)
+    const removing = kind === 'vote' ? effectiveVoted : Boolean(remove)
+
+    setMarkingIds(ids => ({ ...ids, [key]: true }))
+    setMarkOverrides(currentOverrides => ({
+      ...currentOverrides,
+      [key]: {
+        ...currentOverrides[key],
+        ...(kind === 'vote'
+          ? {
+              voted: !removing,
+              votes: Math.max(0, removing ? baseVotes - 1 : baseVotes + 1)
+            }
+          : { favorite: !removing }),
+      },
+    }))
     try {
-      await api('academic/feed/'+id+'/'+kind,{token:auth.token,method:remove?'DELETE':'PUT'})
+      await api('academic/feed/'+id+'/'+kind,{token:auth.token,method:'PUT'})
       setFeedError('')
-      refresh()
-    } catch (err) { setFeedError(err.message) }
+    } catch (err) {
+      setMarkOverrides(currentOverrides => {
+        const next = { ...currentOverrides }
+        delete next[key]
+        return next
+      })
+      setFeedError(err.message)
+    } finally {
+      setMarkingIds(ids => {
+        const next = { ...ids }
+        delete next[key]
+        return next
+      })
+    }
   }
   const [reloadKey, setReloadKey] = useState(0)
   const [busqueda, setBusqueda] = useState('')
   const [categoria, setCategoria] = useState('Todas')
   const params = new URLSearchParams({scope,sort,...(community && {community:community.id})})
   const feed = useRows('academic/feed?'+params,auth.token,reloadKey)
-  const {rows:preguntas,loading:cargando,error} = feed
+  const preguntas = feed.rows.map(post => {
+    const override = markOverrides[String(post.id)]
+    return override ? { ...post, ...override } : post
+  })
+  const cargando = feed.loading
+  const error = feed.error
 
   // Crear categorias con los datos reales
   const categorias = [
@@ -106,70 +159,79 @@ function App() {
   }
 
   return (
-    <div className="app">
-      <header className="encabezado">
-        <div className="encabezado-contenido">
-          <div className="marca">
+    <div className="app app-shell">
+      {loadingShell && (
+        <div className="loading-screen" role="status" aria-live="polite">
+          <div className="loading-brand">
             <div className="marca-icono">U</div>
-            <div>
-              <strong>Foro Académico</strong>
-              <span>UNTELS</span>
-            </div>
+            <strong>Foro Académico UNTELS</strong>
           </div>
+          <div className="loading-progress" aria-label="Cargando página">
+            <span></span>
+          </div>
+        </div>
+      )}
 
-          <nav className="navegacion" aria-label="Navegacion principal">
-            <button type="button" className={view === 'foro' ? 'navegacion-activa' : ''}
-              onClick={() => setView('foro')}>Inicio</button>
-            <button type="button" className={['comunidad','comunidades'].includes(view) ? 'navegacion-activa' : ''}
-              onClick={() => setView(view === 'comunidad' ? 'comunidades' : 'comunidad')}>
-              Comunidad universitaria
+      {sidebarOpen && <button type="button" className="sidebar-backdrop" aria-label="Cerrar menú"
+        onClick={() => setSidebarOpen(false)} />}
+
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar-abierta' : ''}`}>
+        <div className="sidebar-brand">
+          <div className="marca-icono">U</div>
+          <div>
+            <strong>Foro Académico</strong>
+            <span>UNTELS</span>
+          </div>
+          <button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)}
+            aria-label="Cerrar navegación"><i className="bi bi-x-lg"></i></button>
+        </div>
+
+        <nav className="sidebar-nav" aria-label="Navegacion principal">
+          {[
+            ['foro','house-door','Inicio'],
+            ['comunidades','people','Comunidades'],
+            ['biblioteca','book','Biblioteca'],
+            ['tutorias','mortarboard','Tutorías'],
+            ...(auth.user?.role==='ADMIN' ? [['admin','sliders','Administración']] : [])
+          ].map(([key,icon,label]) =>
+            <button type="button" key={key}
+              className={`sidebar-link ${view===key || (key==='comunidades' && view==='comunidad')?'active':''}`}
+              onClick={()=>{setView(key==='comunidades'?'comunidad':key);setCommunity(null);setSidebarOpen(false)}}>
+              <i className={`bi bi-${icon}`} aria-hidden="true"></i>
+              <span>{label}</span>
             </button>
-            <button type="button" className={view === 'biblioteca' ? 'navegacion-activa' : ''}
-              onClick={() => setView('biblioteca')}>Biblioteca</button>
-            <button type="button" className={view === 'tutorias' ? 'navegacion-activa' : ''}
-              onClick={() => setView('tutorias')}>Tutorías</button>
-          </nav>
+          )}
+          {['MODERATOR','ADMIN'].includes(auth.user?.role) &&
+            <button type="button" className={`sidebar-link ${view==='reportes'?'active':''}`}
+              onClick={()=>{setView(view==='reportes'?'foro':'reportes');setSidebarOpen(false)}}>
+              <i className="bi bi-shield-check" aria-hidden="true"></i>
+              <span>Reportes pendientes</span>
+            </button>}
+        </nav>
 
+        <div className="sidebar-categories">
+          <p>CATEGORÍAS</p>
+          {categorias.map(item =>
+            <button type="button" key={item}
+              className={`sidebar-category ${categoria===item?'active':''}`}
+              onClick={()=>{setCategoria(item);setView('foro');setSidebarOpen(false)}}>{item}</button>
+          )}
+        </div>
+      </aside>
 
+      <div className="app-workspace">
+        <header className="topbar">
+          <button type="button" className="mobile-menu" onClick={() => setSidebarOpen(true)}
+            aria-label="Abrir navegación"><i className="bi bi-list"></i></button>
+          <div className="topbar-title">
+            <span>Portal académico</span>
+            <strong>{view==='foro'?'Inicio':view==='comunidad'||view==='comunidades'?'Comunidades':view==='biblioteca'?'Biblioteca':view==='tutorias'?'Tutorías':view==='reportes'?'Moderación':view==='perfil'?'Mi perfil':'Administración'}</strong>
+          </div>
           <AuthPanel user={auth.user} onLogin={login} onLogout={logout}
             onProfile={() => setView(view === 'perfil' ? 'foro' : 'perfil')} />
+        </header>
 
-        </div>
-      </header>
-
-      <main className="contenedor">
-        <aside className="panel-categorias">
-          <h3>Explorar</h3>
-          {Object.entries({foro:'Foro',biblioteca:'Biblioteca',tutorias:'Tutorías',comunidades:'Comunidades',
-            ...(auth.user?.role==='ADMIN' && {admin:'Administración'})}).map(([key,label])=>
-            <button key={key} className={`categoria ${view===key?'categoria-activa':''}`}
-              onClick={()=>{setView(key);setCommunity(null)}}>{label}</button>)}
-          {['MODERATOR', 'ADMIN'].includes(auth.user?.role) && <button className="categoria"
-            onClick={() => setView(view === 'reportes' ? 'foro' : 'reportes')}>
-            {view === 'reportes' ? 'Volver al foro' : 'Reportes pendientes'}
-          </button>}
-          <p className="etiqueta-lateral">CATEGORÍAS</p>
-
-          {categorias.map((item) => (
-            <button
-              key={item}
-              className={`categoria ${
-                categoria === item ? 'categoria-activa' : ''
-              }`}
-              onClick={() => { setCategoria(item); setView('foro') }}
-            >
-              {item}
-            </button>
-          ))}
-
-          <div className="nota-lateral">
-            <strong>Aprende en comunidad</strong>
-            <p>
-              Comparte tus dudas, intercambia conocimientos
-              y colabora con otros estudiantes.
-            </p>
-          </div>
-        </aside>
+        <main className="contenedor-layout">
 
         <section className="contenido-principal">
           {restoreError && <p role="alert">{restoreError} <button onClick={() => setRestoreAttempt(n => n + 1)}>Reintentar sesión</button></p>}
@@ -279,6 +341,16 @@ function App() {
                   className="tarjeta-pregunta"
                   key={pregunta.id}
                 >
+                  {pregunta.status==='PUBLISHED' && auth.token && <div className="acciones-superiores">
+                    <button className={`btn-favorito-icono ${pregunta.favorite?'activo':''}`}
+                      type="button"
+                      title={pregunta.favorite?'Quitar de favoritos':'Guardar en favoritos'}
+                      aria-label={pregunta.favorite?'Quitar de favoritos':'Guardar en favoritos'}
+                      onClick={()=>mark(pregunta.id,'favorite',pregunta.favorite)}>
+                      <i className={`bi ${pregunta.favorite?'bi-bookmark-fill':'bi-bookmark'}`} aria-hidden="true"></i>
+                    </button>
+                    <ContentActions postId={pregunta.id} item={pregunta} userId={auth.user?.id} token={auth.token} onChange={refresh} />
+                  </div>}
                   {pregunta.category && <span className="etiqueta-categoria">
                     {pregunta.category || 'General'}
                   </span>}
@@ -290,7 +362,7 @@ function App() {
 
                   <div className="pie-pregunta">
                     <span>
-                      {pregunta.authorId ? 'Usuario #' + pregunta.authorId : 'Autoría oculta'}
+                      {pregunta.authorName || (pregunta.authorId ? 'Usuario' : 'Autoría oculta')}
                     </span>
 
                     <span>
@@ -298,10 +370,17 @@ function App() {
                     </span>
                   </div>
 
-                  {pregunta.status==='PUBLISHED' && <div><span>{pregunta.votes} votos útiles</span>
-                    {auth.token && <><button disabled={pregunta.voted} onClick={()=>mark(pregunta.id,'vote')}>{pregunta.voted?'Voto registrado':'Votar como útil'}</button>
-                    <button onClick={()=>mark(pregunta.id,'favorite',pregunta.favorite)}>{pregunta.favorite?'Quitar de favoritos':'Guardar en favoritos'}</button></>}</div>}
-                  <ContentActions postId={pregunta.id} item={pregunta} userId={auth.user?.id} token={auth.token} onChange={refresh} />
+                  {pregunta.status==='PUBLISHED' && <div className="interacciones-publicacion">
+                    {auth.token && <button className={`btn-voto-icono ${pregunta.voted?'activo':''}`}
+                      type="button"
+                      title={pregunta.voted?'Voto registrado':'Votar como útil'}
+                      aria-label={pregunta.voted?'Voto registrado':'Votar como útil'}
+                      disabled={Boolean(markingIds[String(pregunta.id)])}
+                      onClick={()=>mark(pregunta.id,'vote',pregunta.voted)}>
+                      <i className="bi bi-hand-thumbs-up" aria-hidden="true"></i>
+                    </button>}
+                    <span className="contador-votos">{pregunta.votes} votos útiles</span>
+                  </div>}
                   <PostComments key={auth.user?.id ?? 'visitante'} userId={auth.user?.id} withdrawn={pregunta.status === 'WITHDRAWN'} onThreadChange={refresh}
                     postId={pregunta.id}
                     token={auth.token}
@@ -319,24 +398,25 @@ function App() {
           </>}
         </section>
 
-        <aside className="panel-derecho">
-          <div className="tarjeta-informativa">
-            <h3>Bienvenido al foro</h3>
-            <p>
-              Conecta con estudiantes, comparte recursos
-              y encuentra respuestas a tus preguntas académicas.
-            </p>
-          </div>
-
-          <div className="tarjeta-informativa">
-            <h3>¿Qué podrás hacer?</h3>
-            <p>✓ Publicar preguntas</p>
-            <p>✓ Responder comentarios</p>
-            <p>✓ Compartir conocimientos</p>
-            <p>✓ Aprender colaborativamente</p>
-          </div>
-        </aside>
-      </main>
+        </main>
+      </div>
+      {logoutModal && (
+        <div className="logout-fondo modal fade show d-block" role="presentation" tabIndex="-1" onMouseDown={e => {
+          if (e.target === e.currentTarget) setLogoutModal(false)
+        }}>
+          <section className="logout-modal" role="dialog" aria-modal="true" aria-labelledby="logout-titulo">
+            <div className="logout-icono"><i className="bi bi-box-arrow-right" aria-hidden="true"></i></div>
+            <h2 id="logout-titulo">¿Cerrar sesión?</h2>
+            <p>Tu sesión actual se cerrará y deberás iniciar sesión nuevamente para participar.</p>
+            <div className="logout-actions">
+              <button type="button" className="logout-cancelar" onClick={() => setLogoutModal(false)}>Cancelar</button>
+              <button type="button" className="logout-confirmar" onClick={confirmarLogout}>
+                <i className="bi bi-box-arrow-right" aria-hidden="true"></i> Cerrar sesión
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

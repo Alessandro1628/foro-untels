@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import PasswordRecovery from './PasswordRecovery'
 import './AuthPanel.css'
 
@@ -179,9 +180,12 @@ function AuthPanel({ user, onLogin, onLogout, onProfile }) {
         </div>
       )}
 
-      {modo === 'recover' && <PasswordRecovery token={resetToken} onClose={()=>{setResetToken(null);cambiarModo('login')}}/>}
+      {modo === 'recover' && createPortal(
+        <PasswordRecovery token={resetToken} onClose={()=>{setResetToken(null);cambiarModo('login')}} />,
+        document.body,
+      )}
       {modo && modo !== 'recover' && (
-        <div className="auth-fondo">
+        createPortal(<div className="auth-fondo" tabIndex="-1" role="presentation">
           <div
             className="auth-ventana"
             role="dialog"
@@ -305,7 +309,13 @@ function AuthPanel({ user, onLogin, onLogout, onProfile }) {
               </button>
             </form>
 
-            {modo === 'login' && <button onClick={()=>cambiarModo('recover')}>Olvidé mi contraseña</button>}
+            {modo === 'login' && (
+              <div className="auth-recuperacion">
+                <button type="button" onClick={()=>cambiarModo('recover')}>
+                  Olvidé mi contraseña
+                </button>
+              </div>
+            )}
             <div className="auth-cambiar">
               {modo === 'login' ? (
                 <p>
@@ -332,7 +342,7 @@ function AuthPanel({ user, onLogin, onLogout, onProfile }) {
               )}
             </div>
           </div>
-        </div>
+        </div>, document.body)
       )}
     </>
   )

@@ -42,7 +42,8 @@ public class CommentService {
     public List<CommentResponse> getCommentsByPost(Long postId) {
         access.thread(postId, false);
         return comments.findByPostIdAndStatusAndWithdrawnAtIsNullAndModeratedAtIsNullOrderByCreatedAtAscIdAsc(postId, "PUBLISHED")
-                .stream().map(c -> new CommentResponse(c.getId(), c.getPostId(), c.getAuthorId(), c.getContent(),
+                .stream().map(c -> new CommentResponse(c.getId(), c.getPostId(), c.getAuthorId(),
+                        auth.getPublicName(c.getAuthorId()), c.getContent(),
                         c.getStatus(), c.getCreatedAt(), c.getBookId(), c.getBookTitle(), c.getParentId())).toList();
     }
 

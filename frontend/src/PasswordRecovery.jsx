@@ -33,7 +33,7 @@ export default function PasswordRecovery({ token, onClose }) {
     }
   }
   return (
-    <div className="auth-fondo">
+    <div className="auth-fondo" tabIndex="-1" role="presentation">
       <section className="auth-ventana" role="dialog" aria-modal="true" aria-label="Recuperar acceso">
         <h2>{token ? 'Establecer nueva contraseña' : 'Recuperar acceso'}</h2>
         {!done && (

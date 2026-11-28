@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import pe.edu.untels.forum.service.*;
+import pe.edu.untels.forum.client.AuthClient;
 
 import java.util.*;
 
@@ -15,11 +16,13 @@ public class FeedController {
     private final JdbcTemplate db;
     private final AcademicAccess access;
     private final ForumAccess forum;
+    private final AuthClient auth;
 
-    public FeedController(JdbcTemplate db, AcademicAccess access, ForumAccess forum) {
+    public FeedController(JdbcTemplate db, AcademicAccess access, ForumAccess forum, AuthClient auth) {
         this.db = db;
         this.access = access;
         this.forum = forum;
+        this.auth = auth;
     }
 
     public enum Scope {
@@ -70,7 +73,16 @@ and cm.withdrawn_at is null and cm.moderated_at is null))
                 sort == Sort.FEATURED
                         ? " order by votes desc, p.created_at desc,p.id desc"
                         : " order by p.created_at desc,p.id desc";
-        return db.queryForList(query, args.toArray());
+        List<Map<String, Object>> rows = db.queryForList(query, args.toArray());
+        for (Map<String, Object> row : rows) {
+            Object authorId = row.get("authorId");
+            if (authorId != null) {
+                row.put("authorName", auth.getPublicName(((Number) authorId).longValue()));
+            } else {
+                row.put("authorName", null);
+            }
+        }
+        return rows;
     }
 
     public enum Mark {
@@ -88,19 +100,33 @@ and cm.withdrawn_at is null and cm.moderated_at is null))
         long user = access.user(header).id();
         ForumAccess.requireOpen(forum.thread(id, true));
         String table = mark == Mark.vote ? "useful_votes" : "favorites";
-        db.update(
-                "insert into " + table + "(post_id,user_id) values (?,?) on conflict do nothing",
+        int existing = db.queryForObject(
+                "select count(*) from " + table + " where post_id=? and user_id=?",
+                Integer.class,
                 id,
                 user);
+        if (existing > 0) {
+            db.update(
+                    "delete from " + table + " where post_id=? and user_id=?",
+                    id,
+                    user);
+        } else {
+            db.update(
+                    "insert into " + table + "(post_id,user_id) values (?,?)",
+                    id,
+                    user);
+        }
     }
 
-    @DeleteMapping("/{id}/favorite")
+    @DeleteMapping("/{id}/{mark}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remove(
             @PathVariable long id,
+            @PathVariable Mark mark,
             @RequestHeader(value = "Authorization", required = false) String header) {
+        String table = mark == Mark.vote ? "useful_votes" : "favorites";
         db.update(
-                "delete from favorites where post_id=? and user_id=?",
+                "delete from " + table + " where post_id=? and user_id=?",
                 id,
                 access.user(header).id());
     }

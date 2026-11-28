@@ -210,7 +210,7 @@ function PostComments({ postId, token, userId, withdrawn, onThreadChange }) {
                 >
                   <div className="comentario-cabecera">
                     <strong>
-                      👤 Usuario #{comentario.authorId}
+                      👤 {comentario.authorName || 'Usuario'}
                     </strong>
 
                     <span>

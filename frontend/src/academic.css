@@ -6,32 +6,127 @@
 .academico article,
 .academico form {
   background: white;
-  padding: 1rem;
-  border: 1px solid #d9e1e8;
-  border-radius: 8px;
+  padding: 18px;
+  border: 1px solid #dfe7f1;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(31, 67, 112, 0.055);
 }
 .academico label,
 .feed-controls label {
   display: grid;
-  gap: 0.3rem;
-  margin-bottom: 0.7rem;
+  gap: 7px;
+  margin-bottom: 12px;
+  color: #35485f;
+  font-size: 13px;
   font-weight: 600;
 }
 .academico input,
 .academico select,
 .academico textarea,
 .feed-controls select {
-  padding: 0.55rem;
   width: 100%;
-  border: 1px solid #9daeb9;
-  border-radius: 5px;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #ccd8e6;
+  border-radius: 8px;
+  background: #fff;
+  color: #17253b;
   font: inherit;
+  outline: none;
+}
+.academico input:focus,
+.academico select:focus,
+.academico textarea:focus,
+.feed-controls select:focus {
+  border-color: #4b77aa;
+  box-shadow: 0 0 0 3px rgba(40, 101, 168, 0.11);
+}
+.academico textarea {
+  min-height: 110px;
+  resize: vertical;
 }
 .academico button,
 .feed-controls button,
-.acciones-aporte button {
-  margin: 0.25rem;
+.acciones-aporte button,
+.academico a,
+.referencia button {
+  min-height: 40px;
+  margin: 4px 6px 4px 0;
+  padding: 9px 13px;
+  border: 1px solid #cbd7e6;
+  border-radius: 8px;
+  background: #fff;
+  color: #28568e;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
   cursor: pointer;
+  box-shadow: none;
+}
+.academico form > button,
+.academico button[type="submit"],
+.academico .btn-primary,
+.academico article > button:first-of-type {
+  border-color: #193c70;
+  background: #193c70;
+  color: #fff;
+}
+.academico button:hover,
+.feed-controls button:hover,
+.acciones-aporte button:hover,
+.academico a:hover,
+.referencia button:hover {
+  border-color: #9fb4cf;
+  background: #edf3fb;
+  color: #1d4f8a;
+  box-shadow: 0 7px 16px rgba(40, 91, 152, 0.13);
+  transform: translateY(-1px);
+}
+.academico form > button:hover,
+.academico button[type="submit"]:hover,
+.academico .btn-primary:hover {
+  border-color: #285a99;
+  background: #285a99;
+  color: #fff;
+}
+.academico button:disabled,
+.feed-controls button:disabled,
+.referencia button:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+.academico h1,
+.academico h2 {
+  color: #17253b;
+}
+.academico h1 {
+  margin: 0 0 18px;
+  font-size: 30px;
+}
+.academico h2 {
+  margin: 22px 0 12px;
+  font-size: 20px;
+}
+.academico h3,
+.academico h4 {
+  color: #234666;
+}
+.academico article p,
+.academico section p {
+  color: #617087;
+  line-height: 1.65;
+}
+.academico article {
+  overflow-wrap: anywhere;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+.academico article:hover {
+  border-color: #cad8e9;
+  box-shadow: 0 12px 28px rgba(31, 67, 112, 0.09);
+  transform: translateY(-1px);
 }
 .feed-controls {
   display: flex;

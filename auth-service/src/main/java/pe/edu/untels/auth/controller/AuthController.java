@@ -72,6 +72,11 @@ public class AuthController {
         return authService.updateProfile(bearerToken(authorization), request);
     }
 
+    @GetMapping("/users/{id}")
+    public Map<String, Object> publicProfile(@PathVariable Long id) {
+        return Map.of("id", id, "fullName", authService.getPublicName(id));
+    }
+
     static String bearerToken(String authorization) {
         if (authorization == null ||
                 !authorization.startsWith("Bearer ")) {

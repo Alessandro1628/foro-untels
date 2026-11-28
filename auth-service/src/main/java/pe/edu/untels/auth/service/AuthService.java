@@ -114,6 +114,23 @@ public class AuthService {
         return profileOf(authenticatedUser(token));
     }
 
+    @Transactional(readOnly = true)
+    public String getPublicName(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Usuario no encontrado"
+                ));
+
+        if (!Boolean.TRUE.equals(user.getEnabled())) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Usuario no encontrado"
+            );
+        }
+        return user.getFullName();
+    }
+
     @Transactional
     public UserProfileResponse updateProfile(String token, UpdateProfileRequest request) {
         User user = authenticatedUser(token);
