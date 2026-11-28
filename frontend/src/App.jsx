@@ -94,6 +94,7 @@ function App() {
     try {
       await api('academic/feed/'+id+'/'+kind,{token:auth.token,method:'PUT'})
       setFeedError('')
+      if (kind === 'favorite') refresh()
     } catch (err) {
       setMarkOverrides(currentOverrides => {
         const next = { ...currentOverrides }
@@ -195,12 +196,19 @@ function App() {
             ...(auth.user?.role==='ADMIN' ? [['admin','sliders','Administración']] : [])
           ].map(([key,icon,label]) =>
             <button type="button" key={key}
-              className={`sidebar-link ${view===key || (key==='comunidades' && view==='comunidad')?'active':''}`}
-              onClick={()=>{setView(key==='comunidades'?'comunidad':key);setCommunity(null);setSidebarOpen(false)}}>
+              className={`sidebar-link ${(key==='foro' ? view==='foro' && scope==='ALL' : view===key) || (key==='comunidades' && view==='comunidad')?'active':''}`}
+              onClick={()=>{setView(key==='comunidades'?'comunidad':key);if(key==='foro')setScope('ALL');setCommunity(null);setSidebarOpen(false)}}>
               <i className={`bi bi-${icon}`} aria-hidden="true"></i>
               <span>{label}</span>
             </button>
           )}
+          {auth.token &&
+            <button type="button"
+              className={`sidebar-link ${view==='foro' && scope==='FAVORITES'?'active':''}`}
+              onClick={()=>{setView('foro');setScope('FAVORITES');setCommunity(null);setCategoria('Todas');setBusqueda('');setSidebarOpen(false)}}>
+              <i className="bi bi-bookmark-fill" aria-hidden="true"></i>
+              <span>Favoritos</span>
+            </button>}
           {['MODERATOR','ADMIN'].includes(auth.user?.role) &&
             <button type="button" className={`sidebar-link ${view==='reportes'?'active':''}`}
               onClick={()=>{setView(view==='reportes'?'foro':'reportes');setSidebarOpen(false)}}>
