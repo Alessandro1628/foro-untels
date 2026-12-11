@@ -22,7 +22,6 @@ function App() {
   const [loadingShell, setLoadingShell] = useState(() =>
     Boolean(sessionStorage.getItem('foro.session'))
   )
-  const [markOverrides, setMarkOverrides] = useState({})
   const [markingIds, setMarkingIds] = useState({})
   const [view, setView] = useState('foro')
   const [restoreAttempt, setRestoreAttempt] = useState(0)
@@ -68,44 +67,19 @@ function App() {
   const [sort,setSort] = useState('RECENT')
   const [community,setCommunity] = useState(null)
   const [feedError,setFeedError] = useState('')
-  async function mark(id, kind, remove=false) {
-    if (markingIds[String(id)]) return
-    const key = String(id)
-    const current = feed.rows.find(post => String(post.id) === key)
-    const override = markOverrides[key]
-    const effective = override ? { ...current, ...override } : current
-    const effectiveVoted = Boolean(effective?.voted)
-    const baseVotes = Number(effective?.votes || 0)
-    const removing = kind === 'vote' ? effectiveVoted : Boolean(remove)
-
-    setMarkingIds(ids => ({ ...ids, [key]: true }))
-    setMarkOverrides(currentOverrides => ({
-      ...currentOverrides,
-      [key]: {
-        ...currentOverrides[key],
-        ...(kind === 'vote'
-          ? {
-              voted: !removing,
-              votes: Math.max(0, removing ? baseVotes - 1 : baseVotes + 1)
-            }
-          : { favorite: !removing }),
-      },
-    }))
+  async function mark(id, kind) {
+    if (markingIds[id]) return
+    setMarkingIds(ids => ({ ...ids, [id]: true }))
     try {
-      await api('academic/feed/'+id+'/'+kind,{token:auth.token,method:'PUT'})
+      await api('academic/feed/' + id + '/' + kind, { token: auth.token, method: 'PUT' })
       setFeedError('')
-      if (kind === 'favorite') refresh()
+      refresh()
     } catch (err) {
-      setMarkOverrides(currentOverrides => {
-        const next = { ...currentOverrides }
-        delete next[key]
-        return next
-      })
       setFeedError(err.message)
     } finally {
       setMarkingIds(ids => {
         const next = { ...ids }
-        delete next[key]
+        delete next[id]
         return next
       })
     }
@@ -115,11 +89,8 @@ function App() {
   const [categoria, setCategoria] = useState('Todas')
   const params = new URLSearchParams({scope,sort,...(community && {community:community.id})})
   const feed = useRows('academic/feed?'+params,auth.token,reloadKey)
-  const preguntas = feed.rows.map(post => {
-    const override = markOverrides[String(post.id)]
-    return override ? { ...post, ...override } : post
-  })
-  const cargando = feed.loading
+  const preguntas = feed.rows
+  const cargando = feed.loading && preguntas.length === 0
   const error = feed.error
 
   // Crear categorias con los datos reales
@@ -277,7 +248,7 @@ function App() {
               </div>
             </section>
           )
-          : view === 'comunidades' ? <Communities auth={auth} onRead={c=>{setCommunity(c);setScope('ALL');setCategoria('Todas');setBusqueda('');setView('foro')}}/>
+          : view === 'comunidades' ? <Communities auth={auth} onFollowingChanged={refresh} onRead={c=>{setCommunity(c);setScope('ALL');setCategoria('Todas');setBusqueda('');setView('foro')}}/>
           : view === 'reportes' && auth.user ? <Moderation token={auth.token} onChanged={refresh} />
           : <>
           <div className="bienvenida">
@@ -355,7 +326,8 @@ function App() {
                       type="button"
                       title={pregunta.favorite?'Quitar de favoritos':'Guardar en favoritos'}
                       aria-label={pregunta.favorite?'Quitar de favoritos':'Guardar en favoritos'}
-                      onClick={()=>mark(pregunta.id,'favorite',pregunta.favorite)}>
+                      disabled={feed.loading || Boolean(markingIds[pregunta.id])}
+                      onClick={()=>mark(pregunta.id,'favorite')}>
                       <i className={`bi ${pregunta.favorite?'bi-bookmark-fill':'bi-bookmark'}`} aria-hidden="true"></i>
                     </button>
                     <ContentActions postId={pregunta.id} item={pregunta} userId={auth.user?.id} token={auth.token} onChange={refresh} />
@@ -384,8 +356,8 @@ function App() {
                       type="button"
                       title={pregunta.voted?'Voto registrado':'Votar como útil'}
                       aria-label={pregunta.voted?'Voto registrado':'Votar como útil'}
-                      disabled={Boolean(markingIds[String(pregunta.id)])}
-                      onClick={()=>mark(pregunta.id,'vote',pregunta.voted)}>
+                      disabled={feed.loading || Boolean(markingIds[pregunta.id])}
+                      onClick={()=>mark(pregunta.id,'vote')}>
                       <i className="bi bi-hand-thumbs-up" aria-hidden="true"></i>
                     </button>}
                     <span className="contador-votos">{pregunta.votes} votos útiles</span>
