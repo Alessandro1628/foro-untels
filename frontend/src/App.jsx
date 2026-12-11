@@ -67,11 +67,11 @@ function App() {
   const [sort,setSort] = useState('RECENT')
   const [community,setCommunity] = useState(null)
   const [feedError,setFeedError] = useState('')
-  async function mark(id, kind) {
+  async function mark(id, kind, active) {
     if (markingIds[id]) return
     setMarkingIds(ids => ({ ...ids, [id]: true }))
     try {
-      await api('academic/feed/' + id + '/' + kind, { token: auth.token, method: 'PUT' })
+      await api('academic/feed/' + id + '/' + kind + '?active=' + active, { token: auth.token, method: 'PUT' })
       setFeedError('')
       refresh()
     } catch (err) {
@@ -327,7 +327,7 @@ function App() {
                       title={pregunta.favorite?'Quitar de favoritos':'Guardar en favoritos'}
                       aria-label={pregunta.favorite?'Quitar de favoritos':'Guardar en favoritos'}
                       disabled={feed.loading || Boolean(markingIds[pregunta.id])}
-                      onClick={()=>mark(pregunta.id,'favorite')}>
+                      onClick={()=>mark(pregunta.id,'favorite',!pregunta.favorite)}>
                       <i className={`bi ${pregunta.favorite?'bi-bookmark-fill':'bi-bookmark'}`} aria-hidden="true"></i>
                     </button>
                     <ContentActions postId={pregunta.id} item={pregunta} userId={auth.user?.id} token={auth.token} onChange={refresh} />
@@ -357,7 +357,7 @@ function App() {
                       title={pregunta.voted?'Voto registrado':'Votar como útil'}
                       aria-label={pregunta.voted?'Voto registrado':'Votar como útil'}
                       disabled={feed.loading || Boolean(markingIds[pregunta.id])}
-                      onClick={()=>mark(pregunta.id,'vote')}>
+                      onClick={()=>mark(pregunta.id,'vote',!pregunta.voted)}>
                       <i className="bi bi-hand-thumbs-up" aria-hidden="true"></i>
                     </button>}
                     <span className="contador-votos">{pregunta.votes} votos útiles</span>

@@ -71,3 +71,13 @@ Para repetir el recorrido de interfaz, inicia el frontend y el servicio de libro
 En bases de ensayo, usa un administrador ya autorizado y configura `FORO_TEST_ADMIN_EMAIL` y `FORO_TEST_ADMIN_PASSWORD` para el proceso de pruebas. El guion crea las demás cuentas. Ejecuta `python3 tests/books_fixture.py` y `python3 tests/provider_fixture.py` en procesos separados. El segundo proceso admite `FORO_TEST_CALENDAR_RETRY=1` para simular un evento creado con respuesta fallida.
 
 Para Auth apunta `RESET_MAIL_URL` a `http://127.0.0.1:18091/mail`, define un remitente de prueba, una clave ficticia y la URL local del frontend. Para Forum usa `BOOKS_BASE_URL=http://127.0.0.1:18090`, `CALENDAR_TOKEN_URL=http://127.0.0.1:18091/token` y `CALENDAR_API_URL=http://127.0.0.1:18091` con valores OAuth ficticios. En las pruebas establece `CALENDAR_POLL_MS=300` y `CALENDAR_RETRY_SECONDS=1`. Ejecuta `python3 tests/academic_acceptance.py` con los servicios en marcha. El guion verifica permisos, privacidad, revisión de materiales, reserva simultánea, invitaciones y recuperación de cuenta.
+
+### Verificación integrada del Sprint 4
+
+Con Auth, Forum, Vite, las dos bases de ensayo y los proveedores locales descritos arriba,
+ejecuta `python tests/academic_acceptance.py` y `python tests/browser_sprint4_integrado.py`.
+El segundo recorrido usa Chromium, Playwright y Psycopg 3 (`pip install playwright 'psycopg[binary]'`).
+Define `FORO_S4_TEST_DB` para la misma base local de Forum, con nombre terminado en `_test`.
+El recorrido comprueba quién aprobó la propuesta y adelanta el fin de su propia reserva de ensayo
+para verificar la calificación sin esperar a que transcurra la sesión. Imprime los códigos de las
+historias verificadas. Para HU70, activa `FORO_TEST_CALENDAR_RETRY=1` en el proveedor de ensayo.

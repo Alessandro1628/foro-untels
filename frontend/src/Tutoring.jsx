@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { statusText, useActions, useRows } from './useAcademic'
 import { Form, Notice, SubjectSelect } from './academic'
 
@@ -18,7 +18,15 @@ export default function Tutoring({ auth }) {
     action.revision,
   )
   const slots = useRows(tutor && 'academic/slots?credential=' + tutor, token, action.revision)
-  const sessions = useRows(token && 'academic/sessions', token, action.revision)
+  const [agendaRevision, setAgendaRevision] = useState(0)
+  const sessions = useRows(token && 'academic/sessions', token, action.revision + agendaRevision)
+  useEffect(() => {
+    if (sessions.loading || !sessions.rows.some(
+      (session) => !session.meet_url && Date.parse(session.ends_at) > Date.now(),
+    )) return
+    const timer = setTimeout(() => setAgendaRevision((n) => n + 1), 15000)
+    return () => clearTimeout(timer)
+  }, [sessions.rows, sessions.loading])
   const mine = useRows(token && 'academic/credentials/mine', token, action.revision)
   const pending = useRows(
     user?.role === 'ADMIN' && 'academic/credentials/pending',
@@ -74,6 +82,9 @@ export default function Tutoring({ auth }) {
       {token && (
         <>
           <h2>Mis tutorías</h2>
+          <button disabled={sessions.loading} onClick={() => setAgendaRevision((n) => n + 1)}>
+            Actualizar agenda
+          </button>
           {sessions.rows.map((s) => (
             <article key={s.id}>
               <strong>{s.subject}</strong> · {when(s.starts_at)}

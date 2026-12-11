@@ -30,8 +30,9 @@ def feed_scenario(page):
             route.fulfill(status=204)
         elif url.path.endswith("/feed/2/vote"):
             post = posts[1]
-            post["voted"] = not post["voted"]
-            post["votes"] += 1 if post["voted"] else -1
+            active = parse_qs(url.query)["active"] == ["true"]
+            post["votes"] += int(active) - int(post["voted"])
+            post["voted"] = active
             route.fulfill(status=204)
         elif url.path.endswith("/feed"):
             params = parse_qs(url.query)

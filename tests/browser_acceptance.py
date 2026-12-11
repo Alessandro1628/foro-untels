@@ -73,12 +73,14 @@ def run(browser):
     author.reload()
     expect(article(author, title).get_by_text("Comunidad: Ingeniería de Sistemas")).to_be_visible()
     author.get_by_label("Buscar publicaciones").fill(title.upper())
-    author.locator(".panel-categorias").get_by_role("button", name="Programación").click()
+    author.get_by_role("button", name="Abrir navegación").click()
+    author.locator(".sidebar-categories").get_by_role("button", name="Programación").click()
     card = article(author, title)
     expect(card).to_be_visible()
     author.get_by_label("Buscar publicaciones").fill("zzzaaa000ausente")
     expect(author.get_by_text("No encontramos preguntas con esos filtros.")).to_be_visible()
     author.get_by_label("Buscar publicaciones").fill(title.lower())
+    card.get_by_role("button", name="Abrir acciones de la publicación").click()
     card.get_by_role("button", name="Editar", exact=True).click()
     card.get_by_label("Contenido", exact=True).fill("Contenido académico corregido.")
     card.get_by_role("button", name="Guardar cambios").click()
@@ -105,7 +107,7 @@ def run(browser):
 
     if os.getenv("FORO_TEST_MOD_EMAIL"):
         reason = "Revisar " + secrets.token_hex(6)
-        other_card.locator(".acciones-aporte").first.get_by_role("button", name="Reportar").click()
+        other_card.get_by_role("button", name="Reportar publicación", exact=True).click()
         other_card.get_by_label("Motivo del reporte").fill(reason)
         other_card.get_by_role("button", name="Enviar reporte").click()
         expect(other_card.get_by_text("Reporte enviado a moderación.")).to_be_visible()
@@ -121,6 +123,7 @@ def run(browser):
 
     author.reload()
     own_card = article(author, title)
+    own_card.get_by_role("button", name="Abrir acciones de la publicación").click()
     own_card.get_by_role("button", name="Retirar", exact=True).click()
     own_card.get_by_role("button", name="Confirmar retiro").click()
     expect(own_card).to_have_count(0)

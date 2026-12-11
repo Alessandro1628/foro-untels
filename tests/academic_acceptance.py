@@ -74,17 +74,37 @@ def forum_tests(admin, author, peer, peer_email):
     proposals = BASE + "/proposals"
     proposal = {"name": "Comunidad " + suffix, "purpose": "Estudiar juntos"}
     pid = call("POST", proposals, 201, proposal, author)
+    directory = BASE + "/communities"
+    assert all(c["name"] != proposal["name"] for c in call("GET", directory, 200))
+    assert any(row["id"] == pid and row["purpose"] == proposal["purpose"]
+               for row in call("GET", proposals, 200, token=admin))
+    print("HU44 · propuesta pendiente con nombre y propósito")
     call("GET", proposals, 403, token=author)
+    call("PUT", f"{proposals}/{pid}", 403, {"approve": True}, author)
     assert any(p["id"] == pid for p in call("GET", proposals, 200, token=peer))
     call("PUT", proposals + "/" + str(pid), 204, {"approve": True}, peer)
     call("PUT", admin_roles, 204, dict(email=peer_email, granted=False), admin)
     call("GET", proposals, 403, token=peer)
-    directory = BASE + "/communities"
     comm = next(c for c in call("GET", directory, 200) if c["name"] == proposal["name"])
     direct = call("POST", directory, 201, {**proposal, "name": "Otra " + suffix}, admin)
+    public = call("GET", directory, 200)
+    assert comm["purpose"] == proposal["purpose"]
+    assert any(c["id"] == direct and c["purpose"] == proposal["purpose"] for c in public)
+    rejected = {"name": "Descartada " + suffix, "purpose": "Propuesta de ensayo"}
+    rejected_id = call("POST", proposals, 201, rejected, author)
+    call("PUT", f"{proposals}/{rejected_id}", 204, {"approve": False}, admin)
+    call("PUT", f"{proposals}/{rejected_id}", 409, {"approve": True}, admin)
+    assert all(c["name"] != rejected["name"] for c in call("GET", directory, 200))
+    print("HU41 · directorio público con temática; pendientes y rechazadas fuera")
+    print("HU45 · alta administrativa visible para visitantes")
+    print("HU46 · aprobación por moderador, rechazo administrativo y restricción por rol")
     follow = directory + "/" + str(comm["id"]) + "/follow"
     call("PUT", follow, 204, token=author)
     cat = catalog(admin, author, "categories")
+    active = call("GET", BASE + "/catalogs/categories", 200)
+    assert any(c["id"] == cat and c["active"] for c in active)
+    call("POST", BASE + "/catalogs/categories", 409, {"name": ("categories" + suffix).upper()}, admin)
+    print("HU60 · categoría activa y nombre duplicado rechazado")
     post = dict(title="Primera publicación", content="Una consulta de prueba.", category="categories" + suffix, communityId=comm["id"])
     posts = FORUM + "/posts"
     p = call("POST", posts, 201, post, author)["postId"]
@@ -96,29 +116,46 @@ def forum_tests(admin, author, peer, peer_email):
     call("POST", f"{posts}/{other}/comments", 404, {"content":"Cruce", "parentId":parent}, peer)
     feed = BASE + "/feed"
     for _ in range(2):
-        call("PUT", f"{feed}/{p}/vote", 204, token=peer)
-        call("PUT", f"{feed}/{p}/favorite", 204, token=author)
+        call("PUT", f"{feed}/{p}/vote?active=true", 204, token=peer)
+        call("PUT", f"{feed}/{p}/favorite?active=true", 204, token=author)
     def ids(query, token=author):
         return [r["id"] for r in call("GET", feed + query, 200, token=token)]
     assert ids("?scope=FAVORITES") == [p] and not ids("?scope=FAVORITES", peer)
     assert ids("?scope=FOLLOWING&sort=FEATURED") == [p]
-    assert ids("?community=" + str(direct)) == [other]
+    assert ids("?community=" + str(direct), None) == [other]
+    assert ids("?community=" + str(comm["id"]), None) == [p]
+    print("HU68 · feed público separado por comunidad")
+    assert p in ids("?scope=ALL") and other in ids("?scope=ALL")
+    print("HU42 · seguimiento personal y feed general disponible")
     assert ids("?sort=RECENT").index(other) < ids("?sort=RECENT").index(p)
     assert ids("?sort=FEATURED").index(p) < ids("?sort=FEATURED").index(other)
     call("PUT", f"{feed}/{other}/vote",204,token=peer)
     assert ids("?sort=FEATURED").index(other) < ids("?sort=FEATURED").index(p)
     call("PUT", f"{directory}/{direct}/follow",204,token=author)
     assert ids("?scope=FOLLOWING&sort=FEATURED") == [other,p]
+    assert ids("?scope=FOLLOWING&sort=RECENT") == [other,p]
+    for _ in range(2):
+        call("PUT", f"{feed}/{other}/vote?active=false", 204, token=peer)
+    assert ids("?scope=FOLLOWING&sort=FEATURED") == [p,other]
+    print("HU40 · fecha, votos y desempate en Todas y Mis comunidades")
     call("DELETE", f"{directory}/{direct}/follow",204,token=author)
     assert next(r for r in call("GET",feed,200) if r["id"] == p)["votes"] == 1
     call("DELETE", f"{feed}/{p}/favorite", 204, token=author)
     call("DELETE", follow, 204, token=author)
     assert not ids("?scope=FAVORITES") and not ids("?scope=FOLLOWING")
+    assert other in ids("?scope=ALL") and any(c["id"] == direct for c in call("GET", directory, 200))
+    print("HU43 · retirada del feed personal con directorio e historial accesibles")
     category = BASE + "/catalogs/categories/" + str(cat)
     call("PUT", category, 204, {"name": "Nueva " + suffix}, admin)
     assert next(r for r in call("GET",feed,200) if r["id"] == p)["category"] == "Nueva " + suffix
+    assert any(c["id"] == cat and c["name"] == "Nueva " + suffix
+               for c in call("GET", BASE + "/catalogs/categories", 200))
+    print("HU61 · misma categoría y publicación con la denominación actualizada")
     call("DELETE", category, 204, token=admin)
+    assert next(c for c in call("GET", BASE + "/catalogs/categories", 200) if c["id"] == cat)["active"] is False
+    assert next(r for r in call("GET",feed,200) if r["id"] == p)["category"] == "Nueva " + suffix
     call("POST", posts, 400, {**post, "category": "Nueva " + suffix}, author)
+    print("HU62 · archivo bloquea nuevas publicaciones y conserva la anterior")
     print("Foro, respuestas, categorías, seguimiento, favoritos, votos y permisos verificados.")
 
 
@@ -185,9 +222,12 @@ def tutoring_tests(admin, tutor, student, peer, subject, tutor_email, student_em
         return next(s for s in call("GET",BASE + "/sessions",200,token=token) if s["id"]==slot)
     until(lambda: session(winner)["sync_state"] == "SYNCED")
     assert session(tutor)["meet_url"] == session(winner)["meet_url"]
+    assert session(winner)["meet_url"].startswith("https://meet.google.com/")
     events = call("GET", FIXTURE + "/events", 200)
     matches = [e for e in events if {a["email"] for a in e["attendees"]} == {tutor_email,email}]
     assert len(matches)==1 and datetime.fromisoformat(matches[0]["start"]["dateTime"]) == start
+    assert datetime.fromisoformat(matches[0]["end"]["dateTime"]) == start + timedelta(minutes=45)
+    print("HU70 · una reserva, un evento, dos invitados y un enlace tras sincronizar")
     call("PUT", f"{BASE}/sessions/{slot}/rating", 409, {"stars":4}, winner)
     print("Acreditaciones, disponibilidad, reserva simultánea, agenda privada e invitación con Meet verificadas.")
     return slot, winner
@@ -216,7 +256,11 @@ if __name__ == "__main__":
     library_tests(admin,tutor,student,subject)
     subject_url = BASE + "/catalogs/subjects/" + str(subject)
     call("PUT",subject_url,204,{"name":"Asignatura " + suffix},admin)
+    rows = call("GET",BASE + "/materials?subject=" + str(subject),200)
+    assert len(rows) == 2 and all(r["subject_id"] == subject and r["subject"] == "Asignatura " + suffix for r in rows)
+    print("HU64 · renombrado conserva los recursos bajo la misma asignatura")
     call("DELETE",subject_url,204,token=admin)
     assert call("GET",BASE + "/materials?subject=" + str(subject),200)[0]["subject"] == "Asignatura " + suffix
     submit_material(tutor,dict(title="Nuevo",author="Autor",subject=subject,url="https://example.org"),expected=400)
+    print("HU65 · nuevos aportes bloqueados; fichas históricas consultables")
     recovery(student,student_email)

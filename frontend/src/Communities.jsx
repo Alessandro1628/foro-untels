@@ -45,6 +45,7 @@ export default function Communities({ auth, onRead, onFollowingChanged }) {
                 user.role === 'ADMIN' ? 'academic/communities' : 'academic/proposals',
                 'POST',
                 Object.fromEntries(data),
+                user.role === 'ADMIN' ? 'Comunidad creada.' : 'Propuesta pendiente de aprobación.',
               )
             }
           >

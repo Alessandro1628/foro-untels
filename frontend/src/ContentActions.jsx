@@ -112,5 +112,6 @@ export default function ContentActions({ postId, item, isComment = false, token,
       {message && <p role="status">{message}</p>}
       </div>
     </div>}
+    {!mode && message && <p role="status">{message}</p>}
   </div>
 }

@@ -96,25 +96,21 @@ and cm.withdrawn_at is null and cm.moderated_at is null))
     public void mark(
             @PathVariable long id,
             @PathVariable Mark mark,
+            @RequestParam(required = false) Boolean active,
             @RequestHeader(value = "Authorization", required = false) String header) {
         long user = access.user(header).id();
         ForumAccess.requireOpen(forum.thread(id, true));
         String table = mark == Mark.vote ? "useful_votes" : "favorites";
-        int existing = db.queryForObject(
-                "select count(*) from " + table + " where post_id=? and user_id=?",
-                Integer.class,
-                id,
-                user);
-        if (existing > 0) {
-            db.update(
-                    "delete from " + table + " where post_id=? and user_id=?",
-                    id,
-                    user);
+        // Older clients toggle with an empty PUT. New clients send the desired state
+        // so repeating a vote or favorite after a network interruption is safe.
+        boolean keep = active != null ? active : !db.queryForObject(
+                "select exists(select from " + table + " where post_id=? and user_id=?)",
+                Boolean.class, id, user);
+        if (keep) {
+            db.update("insert into " + table + "(post_id,user_id) values (?,?) on conflict do nothing",
+                    id, user);
         } else {
-            db.update(
-                    "insert into " + table + "(post_id,user_id) values (?,?)",
-                    id,
-                    user);
+            db.update("delete from " + table + " where post_id=? and user_id=?", id, user);
         }
     }
 
