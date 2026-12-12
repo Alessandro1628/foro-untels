@@ -494,6 +494,9 @@ a:focus-visible {
 .academico article:hover {
   border-color: #cad8e9;
   box-shadow: 0 14px 32px rgba(31, 67, 112, 0.11);
+}
+
+.academico article:hover {
   transform: translateY(-2px);
 }
 

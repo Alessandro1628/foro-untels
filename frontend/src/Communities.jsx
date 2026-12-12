@@ -1,12 +1,20 @@
 import { useActions, useRows } from './useAcademic'
 import { Form, Notice } from './academic'
 
-export default function Communities({ auth, onRead }) {
+export default function Communities({ auth, onRead, onFollowingChanged }) {
   const { user, token } = auth
   const action = useActions(token)
   const directory = useRows('academic/communities', token, action.revision)
   const reviewer = ['ADMIN', 'MODERATOR'].includes(user?.role)
   const proposals = useRows(reviewer && 'academic/proposals', token, action.revision)
+  async function toggleFollow(community) {
+    const saved = await action.act(
+      'academic/communities/' + community.id + '/follow',
+      community.following ? 'DELETE' : 'PUT',
+    )
+    if (saved) onFollowingChanged()
+  }
+
   return (
     <section className="academico">
       <h1>Comunidades</h1>
@@ -18,10 +26,8 @@ export default function Communities({ auth, onRead }) {
           <button onClick={() => onRead(c)}>Ver publicaciones</button>
           {token && (
             <button
-              disabled={action.busy}
-              onClick={() =>
-                action.act('academic/communities/' + c.id + '/follow', c.following ? 'DELETE' : 'PUT')
-              }
+              disabled={action.busy || directory.loading}
+              onClick={() => toggleFollow(c)}
             >
               {c.following ? 'Dejar de seguir' : 'Seguir comunidad'}
             </button>
@@ -39,6 +45,7 @@ export default function Communities({ auth, onRead }) {
                 user.role === 'ADMIN' ? 'academic/communities' : 'academic/proposals',
                 'POST',
                 Object.fromEntries(data),
+                user.role === 'ADMIN' ? 'Comunidad creada.' : 'Propuesta pendiente de aprobación.',
               )
             }
           >
