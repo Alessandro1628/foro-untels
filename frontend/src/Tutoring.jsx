@@ -33,7 +33,8 @@ export default function Tutoring({ auth }) {
     token,
     action.revision,
   )
-  const approved = mine.rows.filter((c) => c.kind === 'TUTOR' && c.status === 'APPROVED')
+  const approved = mine.rows.filter((c) => c.kind === 'TUTOR' && c.status === 'APPROVED' &&
+    subjects.rows.some(s => s.active && s.id === c.subject_id))
   return (
     <section className="academico">
       <h1>Tutorías y acreditaciones</h1>

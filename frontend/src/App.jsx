@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import AuthPanel from './AuthPanel'
 import CreatePostForm from './CreatePostForm'
 import PostComments from './PostComments'
+import Projects from './Projects'
+import { Notifications, VerifyEmail } from './Participation'
 import Profile from './Profile'
 import Moderation from './Moderation'
 import ContentActions from './ContentActions'
@@ -25,6 +27,7 @@ function App() {
   )
   const [markingIds, setMarkingIds] = useState({})
   const [view, setView] = useState('foro')
+  const [scope,setScope] = useState('ALL')
   const [restoreAttempt, setRestoreAttempt] = useState(0)
   const [restoreError, setRestoreError] = useState('')
   useEffect(() => {
@@ -45,6 +48,42 @@ function App() {
     return () => controller.abort()
   }, [restoreAttempt])
 
+  const [verification, setVerification] = useState(() => new URLSearchParams(location.hash.slice(1)).get('verificar'))
+  const [poll, setPoll] = useState(0)
+  function updateNotices() { setPoll(n => n + 1) }
+  const notices = useRows(auth.token && 'academic/notifications', auth.token, poll)
+  const unread = notices.rows.filter(n => n.unread).length
+
+  useEffect(() => {
+    const token = auth.token
+    if (!token) return
+    const controller = new AbortController()
+    async function sync() {
+      if (document.hidden) return
+      try {
+        const user = await api('auth/me', { token, signal: controller.signal })
+        if (controller.signal.aborted) return
+        setAuth(current => current.token === token ? { token, user } : current)
+        if (!['ADMIN', 'MODERATOR'].includes(user.role)) setView(v => v === 'reportes' ? 'foro' : v)
+        updateNotices()
+      } catch (e) {
+        if (e.status !== 401 || controller.signal.aborted) return
+        sessionStorage.removeItem('foro.session')
+        setAuth({ token: null, user: null })
+        setView('foro')
+        setScope('ALL')
+        setLogoutModal(false)
+      }
+    }
+    const timer = window.setInterval(sync, 45000)
+    window.addEventListener('focus', sync)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+      window.removeEventListener('focus', sync)
+    }
+  }, [auth.token])
+
   function login(session) {
     sessionStorage.setItem('foro.session', session.token)
     setRestoreError('')
@@ -64,7 +103,6 @@ function App() {
   }
   function refresh() { setReloadKey(n => n + 1) }
 
-  const [scope,setScope] = useState('ALL')
   const [sort,setSort] = useState('RECENT')
   const [community,setCommunity] = useState(null)
   const [feedError,setFeedError] = useState('')
@@ -163,6 +201,7 @@ function App() {
           {[
             ['foro','house-door','Inicio'],
             ['comunidades','people','Comunidades'],
+            ['proyectos','briefcase','Proyectos'],
             ['biblioteca','book','Biblioteca'],
             ['tutorias','mortarboard','Tutorías'],
             ...(auth.user?.role==='ADMIN' ? [['admin','sliders','Administración']] : [])
@@ -174,6 +213,12 @@ function App() {
               <span>{label}</span>
             </button>
           )}
+          {auth.token && <button type="button" aria-label="Avisos"
+            className={'sidebar-link ' + (view === 'avisos' ? 'active' : '')}
+            onClick={() => { setView('avisos'); setSidebarOpen(false); updateNotices() }}>
+            <i className="bi bi-bell" aria-hidden="true" /><span>Avisos</span>
+            {unread > 0 && <span className="unread-total">{unread}</span>}
+          </button>}
           {auth.token &&
             <button type="button"
               className={`sidebar-link ${view==='foro' && scope==='FAVORITES'?'active':''}`}
@@ -205,7 +250,7 @@ function App() {
             aria-label="Abrir navegación"><i className="bi bi-list"></i></button>
           <div className="topbar-title">
             <span>Portal académico</span>
-            <strong>{view==='foro'?'Inicio':view==='comunidad'||view==='comunidades'?'Comunidades':view==='biblioteca'?'Biblioteca':view==='tutorias'?'Tutorías':view==='reportes'?'Moderación':view==='perfil'?'Mi perfil':'Administración'}</strong>
+            <strong>{view==='proyectos'?'Proyectos':view==='avisos'?'Avisos':view==='foro'?'Inicio':view==='comunidad'||view==='comunidades'?'Comunidades':view==='biblioteca'?'Biblioteca':view==='tutorias'?'Tutorías':view==='reportes'?'Moderación':view==='perfil'?'Mi perfil':'Administración'}</strong>
           </div>
           <AuthPanel user={auth.user} onLogin={login} onLogout={logout}
             onProfile={() => setView(view === 'perfil' ? 'foro' : 'perfil')} />
@@ -214,9 +259,13 @@ function App() {
         <main className="contenedor-layout">
 
         <section className="contenido-principal">
+          {verification && <VerifyEmail code={verification} onClose={() => setVerification(null)}
+            onVerified={() => { refresh(); setRestoreAttempt(n => n + 1) }} />}
           {restoreError && <p role="alert">{restoreError} <button onClick={() => setRestoreAttempt(n => n + 1)}>Reintentar sesión</button></p>}
           {view === 'perfil' && auth.user ? <Profile user={auth.user} token={auth.token}
             onSave={user => setAuth(current => ({ ...current, user }))} onClose={() => setView('foro')} />
+          : view === 'proyectos' ? <Projects key={auth.user?.id ?? 'guest'} token={auth.token} />
+          : view === 'avisos' && auth.token ? <Notifications source={notices} auth={auth} refresh={updateNotices} />
           : view === 'biblioteca' ? <Library key={auth.user?.id ?? 'guest'} auth={auth}/>
           : view === 'tutorias' ? <Tutoring key={auth.user?.id ?? 'guest'} auth={auth}/>
           : view === 'admin' && auth.user?.role==='ADMIN' ? <Administration token={auth.token}/>
@@ -345,6 +394,7 @@ function App() {
                   <div className="pie-pregunta">
                     <span>
                       {pregunta.authorName || (pregunta.authorId ? 'Usuario' : 'Autoría oculta')}
+                      {pregunta.institutionalBadge && <span className="affiliation">{pregunta.institutionalBadge}</span>}
                     </span>
 
                     <span>

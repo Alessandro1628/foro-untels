@@ -151,7 +151,7 @@ export default function Library({ auth }) {
               Autor del material
               <input name="author" defaultValue={revision?.author} required maxLength={160} />
             </label>
-            <SubjectSelect rows={subjects.rows.filter((s) => s.active)} />
+            <SubjectSelect defaultValue={revision?.subject_id} rows={subjects.rows.filter((s) => s.active)} />
             <label>
               Tipo
               <select value={format} onChange={(e) => setFormat(e.target.value)}>

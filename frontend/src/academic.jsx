@@ -8,11 +8,11 @@ export function Notice({ action, sources = [] }) {
   )
 }
 
-export function SubjectSelect({ rows, name = 'subject', value, onChange, all = false }) {
+export function SubjectSelect({ rows, name = 'subject', value, defaultValue, onChange, all = false }) {
   return (
     <label>
       Asignatura
-      <select name={name} value={value} onChange={onChange} required={!all}>
+      <select name={name} value={value} defaultValue={defaultValue} onChange={onChange} required={!all}>
         <option value="">{all ? 'Todas las asignaturas' : 'Selecciona una asignatura'}</option>
         {rows.map((s) => (
           <option key={s.id} value={s.id}>

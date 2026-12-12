@@ -28,7 +28,7 @@ function CommentItem({ comment, comments, postId, token, userId, withdrawn, onRe
     <div className="comentario-hilo">
       <div className="comentario-tarjeta">
         <div className="comentario-cabecera">
-          <strong>👤 {comment.authorName || 'Usuario'}</strong>
+          <strong>👤 {comment.authorName || 'Usuario'}{comment.institutionalBadge && <span className="affiliation">{comment.institutionalBadge}</span>}</strong>
           <span>{formatDate(comment.createdAt)}</span>
         </div>
         {parent && <p className="comentario-en-respuesta">En respuesta a {parent.authorName || 'Usuario'}</p>}
@@ -73,8 +73,8 @@ function CommentItem({ comment, comments, postId, token, userId, withdrawn, onRe
   )
 }
 
-function PostComments({ postId, token, userId, withdrawn, onThreadChange }) {
-  const [abierto, setAbierto] = useState(false)
+function PostComments({ postId, token, userId, withdrawn, onThreadChange, initiallyOpen = false }) {
+  const [abierto, setAbierto] = useState(initiallyOpen)
   const [comentarios, setComentarios] = useState([])
   const [parent,setParent] = useState(null)
   const [book, setBook] = useState(null)

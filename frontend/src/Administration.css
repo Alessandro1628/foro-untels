@@ -210,3 +210,9 @@
 @media (max-width: 355px) {
   .adm-tabs button span { display: none; }
 }
+.adm-status-form > div { grid-template-columns: 1fr 1fr; }
+.adm-status-form .adm-primary { justify-self: start; }
+.adm-panel + .adm-panel:not([hidden]) { margin-top: 14px; }
+@media (max-width: 760px) {
+  .adm-status-form > div { grid-template-columns: 1fr; }
+}

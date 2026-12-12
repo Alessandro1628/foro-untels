@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Participation } from './Participation'
 import { api } from './api'
 
 export default function Profile({ user, token, onSave, onClose }) {
@@ -22,6 +23,7 @@ export default function Profile({ user, token, onSave, onClose }) {
   return <section className="tarjeta-pregunta">
     <h2>Mi perfil</h2>
     <p>{user.email}</p>
+    <Participation user={user} token={token} />
     <form className="acciones-form" onSubmit={save}>
       <label>Nombre completo<input required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
       <label>Carrera o especialidad<input maxLength={120} value={program} onChange={e => setProgram(e.target.value)} /></label>
