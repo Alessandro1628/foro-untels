@@ -222,6 +222,50 @@ function Permissions({ token }) {
   )
 }
 
+function AccountStatus({ token }) {
+  const [result, setResult] = useState(null)
+  const [busy, setBusy] = useState(false)
+  async function apply(e) {
+    e.preventDefault()
+    if (busy) return
+    const form = e.currentTarget
+    const data = new FormData(form)
+    const email = data.get('account').trim()
+    const suspended = data.get('operation') === 'suspend'
+    const reason = data.get('reason').trim()
+    if (!reason || !window.confirm((suspended ? '¿Suspender a ' : '¿Reactivar a ') + email + '?')) return
+    setBusy(true)
+    try {
+      await api('auth/suspensions', { token, method: 'PUT', data: { email, suspended, reason } })
+      setResult({ text: 'Cuenta ' + (suspended ? 'suspendida' : 'reactivada') + ' · ' + email })
+      form.reset()
+    } catch (err) {
+      setResult({ error: true, text: err.status === 409 ? 'Revisa el correo, el estado y el rol de la cuenta.' : err.message })
+    } finally { setBusy(false) }
+  }
+  return <form className="adm-permissions adm-status-form" onSubmit={apply} onChange={() => setResult(null)}>
+    <h2>Suspensión de cuentas</h2>
+    <p>La suspensión cierra las sesiones de la cuenta. El motivo queda registrado. Las cuentas administradoras están protegidas.</p>
+    <div>
+      <label>Correo de la cuenta afectada
+        <input name="account" type="email" required disabled={busy} />
+      </label>
+      <label>Acción sobre la cuenta
+        <select name="operation" disabled={busy} required defaultValue="">
+          <option value="" disabled>Seleccionar acción</option>
+          <option value="suspend">Suspender</option>
+          <option value="restore">Reactivar</option>
+        </select>
+      </label>
+      <label className="adm-reason">Motivo
+        <input name="reason" required maxLength={500} pattern=".*\S.*" disabled={busy} />
+      </label>
+      <button className="adm-primary" disabled={busy}>Aplicar cambio</button>
+    </div>
+    {result && <p className={result.error ? 'adm-error' : 'adm-notice'} role={result.error ? 'alert' : 'status'}>{result.text}</p>}
+  </form>
+}
+
 export default function Administration({ token }) {
   const [active, setActive] = useState(subjects)
   const [revision, setRevision] = useState({ subjects: 0, categories: 0 })
@@ -253,6 +297,9 @@ export default function Administration({ token }) {
       ))}
       <section className="adm-panel" hidden={active !== permissions} aria-label="Permisos de moderación">
         <Permissions token={token} />
+      </section>
+      <section className="adm-panel" hidden={active !== permissions} aria-label="Suspensión de cuentas">
+        <AccountStatus token={token} />
       </section>
     </div>
   )

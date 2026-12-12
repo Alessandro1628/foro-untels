@@ -81,3 +81,14 @@ Define `FORO_S4_TEST_DB` para la misma base local de Forum, con nombre terminado
 El recorrido comprueba quién aprobó la propuesta y adelanta el fin de su propia reserva de ensayo
 para verificar la calificación sin esperar a que transcurra la sesión. Imprime los códigos de las
 historias verificadas. Para HU70, activa `FORO_TEST_CALENDAR_RETRY=1` en el proveedor de ensayo.
+
+### Ampliación del Sprint 4
+
+El alcance ampliado reúne las 15 historias iniciales y ocho incorporadas después de la revisión histórica de 70 historias. Antes de actualizar los servicios, aplica las ampliaciones de `database/auth.sql` en Auth y de `database/forum.sql` en Forum. El frontend continúa usando las rutas relativas de Vercel.
+
+- **Avisos y Mi perfil (HU19 y HU20)**. Cada comentario visible de otra persona en un hilo propio genera un aviso. Al abrirlo se registra la lectura. Los contadores incluyen aportes visibles. La pestaña activa consulta las novedades al recuperar el foco y cada 45 segundos.
+- **Proyectos (HU28, HU29, HU54 y HU55)**. Se puede explorar sin iniciar sesión. Los miembros crean convocatorias y postulan con un mensaje. El responsable puede consultar las postulaciones, incluso después de cerrar la convocatoria. La base impide repetir la misma postulación.
+- **Verificación institucional (HU35)**. Mi perfil permite solicitar un enlace para la dirección registrada en el dominio exacto `untels.edu.pe`. Usa la configuración de Resend de Auth. El enlace vence en 20 minutos, se confirma una sola vez y se puede volver a solicitar tras dos minutos. La parte local numérica recibe la etiqueta «Alumno UNTELS». Las demás direcciones verificadas reciben «Correo UNTELS verificado». La acreditación docente conserva su proceso independiente.
+- **Administración → Permisos (HU59)**. Los administradores pueden suspender y reactivar usuarios y moderadores. Cada acción requiere un motivo, crea un registro y revoca las sesiones anteriores. Las cuentas administradoras quedan exentas.
+
+Con el entorno de ensayo anterior, ejecuta `python tests/browser_sprint4_ampliado.py`. Usa el proveedor de correo local, cuentas desechables y Chromium. Comprueba por separado la recepción de correo en una bandeja institucional autorizada para validar la entrega externa. No publiques enlaces de verificación ni credenciales.
