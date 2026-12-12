@@ -46,6 +46,58 @@ def open_form(page):
     return page.get_by_label("Categoría académica")
 
 
+def rename_and_archive(manager, catalog, name, renamed):
+    catalog.get_by_role("button", name="Renombrar " + name, exact=True).click()
+    dialog = manager.get_by_role("dialog")
+    field = dialog.get_by_role("textbox")
+    expect(field).to_have_value(name)
+    field.fill(renamed)
+    dialog.get_by_role("button", name="Guardar cambios").click()
+    row = catalog.locator("article").filter(has_text=renamed)
+    archive = row.get_by_role("button", name="Archivar " + renamed, exact=True)
+    archive.click()
+    dialog.get_by_role("button", name="Cancelar").click()
+    expect(row).to_contain_text("Activa")
+    archive.click()
+    dialog.get_by_role("button", name="Archivar", exact=True).click()
+    expect(row).to_contain_text("Archivada")
+
+
+def check_administration(browser, admin):
+    manager = session(browser, admin)
+    navigate(manager, "Administración")
+    manager.get_by_role("button", name="Categorías", exact=True).click()
+    catalog = manager.get_by_role("region", name="Categorías del foro")
+    expect(catalog.get_by_role("article")).to_have_count(5)
+    previous = catalog.get_by_role("button", name="Página anterior")
+    expect(previous).to_be_disabled()
+    catalog.get_by_role("button", name="Página siguiente").click()
+    expect(previous).to_be_enabled()
+    previous.click()
+    manager.set_viewport_size({"width": 360, "height": 800})
+    search = catalog.get_by_role("searchbox")
+    search.fill("PROGRAMACION")
+    expect(catalog.get_by_role("heading", name="Programación", exact=True)).to_be_visible()
+    catalog.get_by_label("Filtrar por estado").select_option("archived")
+    catalog.get_by_role("button", name="Limpiar filtros").click()
+    expect(search).to_have_value("")
+    catalog.get_by_label("Filtrar por estado").select_option("archived")
+    expect(catalog.get_by_text("Renombrada " + suffix, exact=True)).to_be_visible()
+    assert manager.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    _, email, token = member("PruebaPermisos")
+    manager.get_by_role("button", name="Permisos", exact=True).click()
+    panel = manager.get_by_role("region", name="Permisos de moderación")
+    for operation, result, status in [("grant", "concedido", 200), ("revoke", "revocado", 403)]:
+        panel.get_by_label("Correo de la cuenta").fill(email)
+        panel.get_by_label("Operación").select_option(operation)
+        panel.get_by_role("button", name="Aplicar permiso").click()
+        expect(panel.get_by_role("status")).to_contain_text(result)
+        call("GET", FORUM + "/reports", status, token=token)
+    manager.get_by_role("button", name="Categorías", exact=True).click()
+    expect(catalog.get_by_label("Filtrar por estado")).to_have_value("archived")
+    print("Chromium · Administración, paginación, búsqueda, filtros y permisos en móvil")
+
+
 def check_forum(browser, admin, reader):
     student = session(browser, reader)
     manager = session(browser, admin)
@@ -78,9 +130,12 @@ def check_forum(browser, admin, reader):
 
     cat = "Categoría " + suffix
     navigate(manager, "Administración")
-    catalog = manager.locator("section").filter(has=manager.get_by_role("heading", name="Categorías del foro")).last
-    catalog.get_by_label("Nuevo nombre", exact=True).fill(cat)
-    catalog.get_by_role("button", name="Crear", exact=True).click()
+    manager.get_by_role("button", name="Categorías", exact=True).click()
+    catalog = manager.get_by_role("region", name="Categorías del foro")
+    catalog.get_by_role("button", name="Nueva categoría").click()
+    dialog = manager.get_by_role("dialog")
+    dialog.get_by_role("textbox").fill(cat)
+    dialog.get_by_role("button", name="Crear", exact=True).click()
     expect(catalog.get_by_text(cat, exact=True)).to_be_visible()
     selector = open_form(student)
     expect(selector.locator("option").filter(has_text=cat)).to_have_count(1)
@@ -124,12 +179,7 @@ def check_forum(browser, admin, reader):
     print("Chromium · HU40, HU42 y HU43")
 
     new_name = "Renombrada " + suffix
-    row = catalog.locator("article").filter(has_text=cat)
-    row.get_by_label("Nuevo nombre de " + cat).fill(new_name)
-    row.get_by_role("button", name="Renombrar").click()
-    row = catalog.locator("article").filter(has_text=new_name)
-    row.get_by_role("button", name="Archivar " + new_name).click()
-    expect(row).to_contain_text("Archivada")
+    rename_and_archive(manager, catalog, cat, new_name)
     selector = open_form(student)
     expect(selector.locator("option").filter(has_text="General")).to_have_count(1)
     expect(selector.locator("option").filter(has_text=new_name)).to_have_count(0)
@@ -175,13 +225,10 @@ def check_academic(browser, admin, tutor, reader, reader_id):
     print("Chromium + API · HU34 (finalizada, valoración única y persistente)")
 
     navigate(manager, "Administración")
-    row = manager.locator("article").filter(has_text=label)
+    catalog = manager.get_by_role("region", name="Asignaturas de biblioteca")
+    catalog.get_by_role("searchbox").fill(label)
     renamed = "Curso " + suffix
-    row.get_by_label("Nuevo nombre de " + label).fill(renamed)
-    row.get_by_role("button", name="Renombrar").click()
-    row = manager.locator("article").filter(has_text=renamed)
-    row.get_by_role("button", name="Archivar " + renamed).click()
-    expect(row).to_contain_text("Archivada")
+    rename_and_archive(manager, catalog, label, renamed)
     navigate(student, "Biblioteca")
     student.get_by_role("button", name="Buscar por título o autor").click()
     student.get_by_label("Título o autor").fill("cuota")
@@ -207,5 +254,6 @@ if __name__ == "__main__":
         try:
             check_forum(browser, admin_token, reader_token)
             check_academic(browser, admin_token, tutor_token, reader_token, uid)
+            check_administration(browser, admin_token)
         finally:
             browser.close()
