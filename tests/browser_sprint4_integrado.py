@@ -183,6 +183,13 @@ def check_academic(browser, admin, tutor, reader, reader_id):
     row.get_by_role("button", name="Archivar " + renamed).click()
     expect(row).to_contain_text("Archivada")
     navigate(student, "Biblioteca")
+    student.get_by_role("button", name="Buscar por título o autor").click()
+    student.get_by_label("Título o autor").fill("cuota")
+    student.get_by_role("button", name="Buscar libros").click()
+    student.get_by_role("button", name="Cálculo integral", exact=False).click()
+    expect(student.get_by_role("link", name="Ver en Open Library")).to_have_attribute(
+        "href", "https://openlibrary.org/works/OL42W")
+    student.get_by_role("button", name="Quitar libro").click()
     resource = student.locator("article").filter(has=student.get_by_role("heading", name="Recurso " + suffix))
     expect(resource).to_contain_text(renamed)
     new_subject = student.locator('form select[name="subject"]')

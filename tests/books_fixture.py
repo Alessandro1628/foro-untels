@@ -1,4 +1,4 @@
-"""Doble local de Google Books usado por sprint_acceptance.py."""
+"""Doble local de Google Books y Open Library usado por sprint_acceptance.py."""
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -12,10 +12,20 @@ class BooksFixture(BaseHTTPRequestHandler):
         if query == "vista":
             book["accessInfo"] = {"viewability": "PARTIAL"}
         status = 200
-        if path.path == "/volumes/vol_1":
+        if path.path == "/search.json":
+            if "key" in parse_qs(path.query) or query == "caida":
+                status, result = 503, {}
+            else:
+                result = {"docs": [{"key": "/works/OL42W", "title": "Cálculo integral",
+                                    "author_name": ["María Flores"]}, {"key": "invalido", "title": "Otro"}]}
+        elif path.path == "/works/OL43W.json":
+            result = {"key": "/works/OL43W", "title": "Física"}
+        elif path.path == "/volumes/vol_1":
             result = book
         elif path.path != "/volumes":
             status, result = 404, {}
+        elif query == "cuota":
+            status, result = 429, {}
         elif query == "caida":
             status, result = 503, {}
         elif query == "sinresultados":
