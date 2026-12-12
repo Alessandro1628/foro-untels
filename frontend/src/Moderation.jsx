@@ -40,7 +40,7 @@ export default function Moderation({ token, onChanged }) {
     }).catch(e => { if (!controller.signal.aborted) setError(e.message) })
     return () => controller.abort()
   }, [token, revision])
-  return <section><h2>Reportes pendientes</h2>
+  return <section className="academico"><h1>Reportes pendientes</h1>
     {error ? <p role="alert">{error} <button onClick={() => setRevision(r => r + 1)}>Reintentar</button></p>
       : !reports ? <p>Cargando reportes…</p> : reports.length === 0 ? <p>No hay reportes pendientes.</p> : reports.map(r =>
         <Report key={r.id} token={token} report={r} onResolved={() => { setRevision(n => n + 1); onChanged() }} />)}

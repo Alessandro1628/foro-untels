@@ -21,7 +21,7 @@ export default function Profile({ user, token, onSave, onClose }) {
     finally { setBusy(false) }
   }
   return <section className="tarjeta-pregunta">
-    <h2>Mi perfil</h2>
+    <h1>Mi perfil</h1>
     <p>{user.email}</p>
     <Participation user={user} token={token} />
     <form className="acciones-form" onSubmit={save}>

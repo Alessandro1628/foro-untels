@@ -1,8 +1,12 @@
+import { useState } from 'react'
 import { useActions, useRows } from './useAcademic'
 import { Form, Notice } from './academic'
 
-export default function Communities({ auth, onRead, onFollowingChanged }) {
+const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+
+export default function Communities({ auth, onBack, onRead, onFollowingChanged }) {
   const { user, token } = auth
+  const [query, setQuery] = useState('')
   const action = useActions(token)
   const directory = useRows('academic/communities', token, action.revision)
   const reviewer = ['ADMIN', 'MODERATOR'].includes(user?.role)
@@ -17,9 +21,18 @@ export default function Communities({ auth, onRead, onFollowingChanged }) {
 
   return (
     <section className="academico">
-      <h1>Comunidades</h1>
+      <div className="portal-line">
+        <h1>Comunidades académicas</h1>
+        <button onClick={onBack}>Conversaciones abiertas</button>
+      </div>
+      <div className="section-links">
+        <input type="search" aria-label="Buscar comunidades" placeholder="Buscar una comunidad…" value={query} onChange={e => setQuery(e.target.value)} />
+        {token && <a href="#new-community">{user.role === 'ADMIN' ? 'Crear comunidad' : 'Proponer comunidad'}</a>}
+        {reviewer && <a href="#review-community">Propuestas ({proposals.rows.length})</a>}
+      </div>
       <Notice action={action} sources={[directory, proposals]} />
-      {directory.rows.map((c) => (
+      <div className="community-grid">
+      {directory.rows.filter(c => normalize(c.name).includes(normalize(query))).map((c) => (
         <article key={c.id}>
           <h3>{c.name}</h3>
           <p>{c.purpose}</p>
@@ -34,9 +47,10 @@ export default function Communities({ auth, onRead, onFollowingChanged }) {
           )}
         </article>
       ))}
+      </div>
       {token && (
         <>
-          <h2>{user.role === 'ADMIN' ? 'Crear comunidad' : 'Proponer comunidad'}</h2>
+          <h2 id="new-community">{user.role === 'ADMIN' ? 'Crear comunidad' : 'Proponer comunidad'}</h2>
           <Form
             submit={user.role === 'ADMIN' ? 'Crear comunidad' : 'Enviar propuesta'}
             disabled={action.busy}
@@ -62,7 +76,8 @@ export default function Communities({ auth, onRead, onFollowingChanged }) {
       )}
       {reviewer && (
         <>
-          <h2>Propuestas pendientes</h2>
+          <h2 id="review-community">Propuestas pendientes</h2>
+          {!proposals.loading && !proposals.rows.length && <p>No hay propuestas para revisar.</p>}
           {proposals.rows.map((p) => (
             <article key={p.id}>
               <strong>{p.name}</strong>

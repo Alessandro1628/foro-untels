@@ -33,7 +33,7 @@ def navigate(page, label):
 
 def directory(page):
     navigate(page, "Comunidades")
-    page.get_by_role("button", name="Comunidades académicas").click()
+    expect(page.get_by_role("heading", name="Comunidades académicas")).to_be_visible()
 
 
 def community(page, name):
@@ -126,6 +126,9 @@ def check_forum(browser, admin, reader):
     directory(visitor)
     expect(community(visitor, first)).to_contain_text("Práctica de laboratorio")
     expect(community(visitor, second)).to_contain_text("Seminario paralelo")
+    visitor.get_by_label("Buscar comunidades").fill("CIENCIAS BASICAS")
+    expect(community(visitor, "Ciencias Básicas")).to_be_visible()
+    expect(community(visitor, second)).to_have_count(0)
     print("Chromium · HU41, HU44, HU45 y HU46")
 
     cat = "Categoría " + suffix
@@ -139,6 +142,7 @@ def check_forum(browser, admin, reader):
     expect(catalog.get_by_text(cat, exact=True)).to_be_visible()
     selector = open_form(student)
     expect(selector.locator("option").filter(has_text=cat)).to_have_count(1)
+    student.keyboard.press("Escape")
     directory(student)
     comms = {c["name"]: c["id"] for c in call("GET", BASE + "/communities", 200)}
     titles = [name + " · consulta" for name in (first, second)]
@@ -183,6 +187,7 @@ def check_forum(browser, admin, reader):
     selector = open_form(student)
     expect(selector.locator("option").filter(has_text="General")).to_have_count(1)
     expect(selector.locator("option").filter(has_text=new_name)).to_have_count(0)
+    student.keyboard.press("Escape")
     expect(student.locator(".tarjeta-pregunta").filter(has_text=titles[0])).to_contain_text(new_name)
     print("Chromium · HU61 y HU62")
 

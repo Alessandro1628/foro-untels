@@ -1,9 +1,10 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import './CreatePostForm.css'
 
 function CreatePostForm({ token, initialCommunityId, onCreated }) {
+  const dialog = useRef(null)
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [contenido, setContenido] = useState('')
@@ -20,6 +21,8 @@ function CreatePostForm({ token, initialCommunityId, onCreated }) {
 
   useEffect(() => {
     if (!mostrarFormulario) return
+    const modal = dialog.current
+    modal.showModal()
     const controller = new AbortController()
     Promise.all([api('posts/communities', { signal: controller.signal }), api('academic/catalogs/categories',{signal:controller.signal})])
       .then(([lista, options]) => {
@@ -33,7 +36,7 @@ function CreatePostForm({ token, initialCommunityId, onCreated }) {
       .catch(() => {
         if (!controller.signal.aborted) setError('No se pudieron cargar las comunidades. Cierra y vuelve a abrir el formulario.')
       })
-    return () => controller.abort()
+    return () => { controller.abort(); modal.close() }
   }, [mostrarFormulario])
 
   async function publicarPregunta(event) {
@@ -94,7 +97,7 @@ function CreatePostForm({ token, initialCommunityId, onCreated }) {
         )
       }
 
-      const resultado = await respuesta.json()
+      await respuesta.json()
 
       setTitulo('')
       setContenido('')
@@ -102,7 +105,7 @@ function CreatePostForm({ token, initialCommunityId, onCreated }) {
       setMostrarFormulario(false)
 
       setExito(
-        `Pregunta publicada correctamente. ID: ${resultado.postId}`
+        `Pregunta publicada correctamente.`
       )
 
       // Solicitar a App.jsx que actualice las publicaciones
@@ -118,50 +121,23 @@ function CreatePostForm({ token, initialCommunityId, onCreated }) {
     }
   }
 
-  if (!token) {
-    return (
-      <div className="publicacion-invitado">
-        <strong>¿Tienes una duda académica?</strong>
-        <p>
-          Inicia sesión para publicar tus preguntas y participar
-          en la comunidad.
-        </p>
-      </div>
-    )
-  }
-
+  if (!token) return <span className="guest-tip">Inicia sesión para participar</span>
   return (
-    <section className="publicacion-contenedor">
-      <div className="publicacion-encabezado">
-        <div>
-          <h3>¿Qué quieres preguntar?</h3>
-          <p>
-            Comparte tus dudas con la comunidad universitaria.
-          </p>
+    <>
+      <button type="button" className="ask-question" aria-label="+ Nueva pregunta" onClick={() => {
+        setComunidadId(initialCommunityId ? String(initialCommunityId) : '')
+        setComunidades([])
+        setMostrarFormulario(true)
+        setError('')
+        setExito('')
+      }}><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva pregunta</button>
+      {exito && <div className="publicacion-exito" role="status">{exito}</div>}
+      {mostrarFormulario && <dialog className="post-dialog" ref={dialog} aria-labelledby="compose-title"
+        onCancel={e => { e.preventDefault(); if (!cargando) setMostrarFormulario(false) }}>
+        <div className="portal-line"><h2 id="compose-title">Nueva pregunta</h2>
+          <button type="button" disabled={cargando} className="dialog-close" aria-label="Cancelar"
+            onClick={() => setMostrarFormulario(false)}><i className="bi bi-x-lg" aria-hidden="true" /></button>
         </div>
-
-        <button
-          type="button"
-          className="publicacion-boton"
-          onClick={() => {
-            setComunidades([])
-            setMostrarFormulario(!mostrarFormulario)
-            setError('')
-            setExito('')
-          }}
-          disabled={cargando}
-        >
-          {mostrarFormulario ? 'Cancelar' : '+ Nueva pregunta'}
-        </button>
-      </div>
-
-      {exito && (
-        <div className="publicacion-exito" role="status">
-          {exito}
-        </div>
-      )}
-
-      {mostrarFormulario && (
         <form
           className="publicacion-formulario"
           onSubmit={publicarPregunta}
@@ -173,7 +149,7 @@ function CreatePostForm({ token, initialCommunityId, onCreated }) {
           <input
             id="post-titulo"
             type="text"
-            placeholder="Ej. ¿Cómo implementar JWT en Spring Boot?"
+            placeholder="Ej. ¿Cómo se usa un árbol binario?"
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
             maxLength={180}
@@ -239,8 +215,8 @@ function CreatePostForm({ token, initialCommunityId, onCreated }) {
             {cargando ? 'Publicando...' : 'Publicar pregunta'}
           </button>
         </form>
-      )}
-    </section>
+      </dialog>}
+    </>
   )
 }
 

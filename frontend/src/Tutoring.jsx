@@ -38,6 +38,13 @@ export default function Tutoring({ auth }) {
   return (
     <section className="academico">
       <h1>Tutorías y acreditaciones</h1>
+      {token && <div className="section-links">
+        <a href="#find-tutor">Buscar tutor</a><a href="#agenda">Mi agenda</a>
+        {approved.length > 0 && <a href="#time">Publicar horario</a>}
+        <a href="#credentials">Acreditación</a>
+        {user?.role === 'ADMIN' && <a href="#requests">Solicitudes ({pending.rows.length})</a>}
+      </div>}
+      <h2 id="find-tutor">Buscar tutor</h2>
       <Notice action={action} sources={[subjects, tutors, slots, sessions, mine, pending]} />
       <SubjectSelect
         all
@@ -82,7 +89,7 @@ export default function Tutoring({ auth }) {
       {!tutors.loading && !tutors.rows.length && <p>No hay tutores acreditados para la selección.</p>}
       {token && (
         <>
-          <h2>Mis tutorías</h2>
+          <h2 id="agenda">Mis tutorías</h2>
           <button disabled={sessions.loading} onClick={() => setAgendaRevision((n) => n + 1)}>
             Actualizar agenda
           </button>
@@ -122,7 +129,7 @@ export default function Tutoring({ auth }) {
           ))}
           {approved.length > 0 && (
             <>
-              <h2>Publicar disponibilidad</h2>
+              <h2 id="time">Publicar disponibilidad</h2>
               <Form
                 submit="Publicar horario"
                 disabled={action.busy}
@@ -155,7 +162,7 @@ export default function Tutoring({ auth }) {
               </Form>
             </>
           )}
-          <h2>Solicitar acreditación</h2>
+          <h2 id="credentials">Solicitar acreditación</h2>
           <Form
             submit="Enviar solicitud"
             disabled={action.busy}
@@ -189,7 +196,7 @@ export default function Tutoring({ auth }) {
       )}
       {user?.role === 'ADMIN' && (
         <>
-          <h2>Solicitudes de acreditación</h2>
+          <h2 id="requests">Solicitudes de acreditación</h2>
           {pending.rows.map((c) => (
             <article key={c.id}>
               <strong>{c.full_name}</strong> ·{' '}

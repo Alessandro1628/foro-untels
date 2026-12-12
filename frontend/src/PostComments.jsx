@@ -28,7 +28,7 @@ function CommentItem({ comment, comments, postId, token, userId, withdrawn, onRe
     <div className="comentario-hilo">
       <div className="comentario-tarjeta">
         <div className="comentario-cabecera">
-          <strong>👤 {comment.authorName || 'Usuario'}{comment.institutionalBadge && <span className="affiliation">{comment.institutionalBadge}</span>}</strong>
+          <strong>{comment.authorName || 'Usuario'}{comment.institutionalBadge && <span className="affiliation">{comment.institutionalBadge}</span>}</strong>
           <span>{formatDate(comment.createdAt)}</span>
         </div>
         {parent && <p className="comentario-en-respuesta">En respuesta a {parent.authorName || 'Usuario'}</p>}
@@ -73,7 +73,7 @@ function CommentItem({ comment, comments, postId, token, userId, withdrawn, onRe
   )
 }
 
-function PostComments({ postId, token, userId, withdrawn, onThreadChange, initiallyOpen = false }) {
+function PostComments({ postId, token, userId, withdrawn, onThreadChange, initiallyOpen = false, vote, actions }) {
   const [abierto, setAbierto] = useState(initiallyOpen)
   const [comentarios, setComentarios] = useState([])
   const [parent,setParent] = useState(null)
@@ -245,16 +245,20 @@ function PostComments({ postId, token, userId, withdrawn, onThreadChange, initia
 
   return (
     <div className="comentarios-bloque">
+      <div className="discussion-actions">
+        {vote}
       <button
         type="button"
         className="comentarios-toggle"
         onClick={() => setAbierto(!abierto)}
+        aria-label={abierto ? 'Ocultar respuestas' : 'Ver respuestas y comentar'}
         aria-expanded={abierto}
       >
-        {abierto
-          ? '− Ocultar respuestas'
-          : '💬 Ver respuestas y comentar'}
+        <i className="bi bi-chat-left" aria-hidden="true" />
+        {abierto ? 'Ocultar respuestas' : 'Respuestas'}
       </button>
+      {actions}
+      </div>
 
       {abierto && (
         <div className="comentarios-contenido">
