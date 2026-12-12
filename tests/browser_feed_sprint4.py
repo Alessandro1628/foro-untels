@@ -66,7 +66,7 @@ def feed_scenario(page):
 
     for follow, expected in [(True, [older, circuits, recent]), (False, [older, recent])]:
         page.get_by_role("button", name="Comunidades", exact=True).click()
-        page.get_by_role("button", name="Comunidades académicas", exact=False).click()
+        expect(page.get_by_role("heading", name="Comunidades académicas")).to_be_visible()
         community = page.locator("article").filter(has_text="Electrónica")
         button = "Seguir comunidad" if follow else "Dejar de seguir"
         community.get_by_role("button", name=button, exact=True).click()

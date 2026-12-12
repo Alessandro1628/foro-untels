@@ -154,11 +154,11 @@ function AuthPanel({ user, onLogin, onLogout, onProfile }) {
       {user ? (
         <div className="acciones-acceso">
           <button type="button" onClick={onProfile} aria-label="Mi perfil" className="auth-usuario">
-            Mi perfil · {user.fullName}
+            <i className="bi bi-person-circle" aria-hidden="true" /> <span>{user.fullName}</span>
           </button>
 
-          <button type="button" onClick={onLogout}>
-            Cerrar sesión
+          <button type="button" aria-label="Cerrar sesión" title="Cerrar sesión" className="sign-out" onClick={onLogout}>
+            <i className="bi bi-box-arrow-right" aria-hidden="true" /> <span>Cerrar sesión</span>
           </button>
         </div>
       ) : (

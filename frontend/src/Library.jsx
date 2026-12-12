@@ -105,6 +105,12 @@ export default function Library({ auth }) {
   return (
     <section className="academico">
       <h1>Biblioteca académica</h1>
+      <div className="section-links">
+        <a href="#materials">Materiales</a><a href="#books">Buscar libros</a>
+        {token && <><a href="#submit">Enviar material</a><a href="#mine">Mis aportes</a></>}
+        {user?.role === 'ADMIN' && <a href="#review">Revisión ({pending.rows.length})</a>}
+      </div>
+      <h2 id="materials">Materiales de estudio</h2>
       <Notice action={action} sources={[catalog, subjects, mine, pending]} />
       <label>
         Buscar por título
@@ -122,11 +128,11 @@ export default function Library({ auth }) {
       {!catalog.loading && !catalog.error && !catalog.rows.length && (
         <p>No hay materiales publicados para esta búsqueda.</p>
       )}
-      <h2>Catálogo de libros</h2>
+      <h2 id="books">Catálogo de libros</h2>
       <BookPicker book={book} onSelect={setBook} browse />
       {token && (
         <>
-          <h2>{revision ? 'Corregir aporte #' + revision.id : 'Enviar material a revisión'}</h2>
+          <h2 id="submit">{revision ? 'Corregir aporte #' + revision.id : 'Enviar material a revisión'}</h2>
           <Form
             key={revision?.id || 'new'}
             submit="Enviar a revisión"
@@ -172,7 +178,7 @@ export default function Library({ auth }) {
             )}
           </Form>
           {revision && <button onClick={() => setRevision(null)}>Cancelar corrección</button>}
-          <h2>Mis aportes</h2>
+          <h2 id="mine">Mis aportes</h2>
           {mine.rows.map((m) => (
             <article key={m.id}>
               <strong>{m.title}</strong> · {statusText(m.status)} · Versión {m.version}
@@ -194,7 +200,7 @@ export default function Library({ auth }) {
       )}
       {user?.role === 'ADMIN' && (
         <>
-          <h2>Revisión de materiales</h2>
+          <h2 id="review">Revisión de materiales</h2>
           {pending.rows.map((m) => (
             <div key={m.id}>
               <Material item={m} token={token} />

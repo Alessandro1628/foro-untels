@@ -1,13 +1,11 @@
 
 import { useEffect, useState } from 'react'
 import AuthPanel from './AuthPanel'
-import CreatePostForm from './CreatePostForm'
-import PostComments from './PostComments'
+import ForumHome from './ForumHome'
 import Projects from './Projects'
 import { Notifications, VerifyEmail } from './Participation'
 import Profile from './Profile'
 import Moderation from './Moderation'
-import ContentActions from './ContentActions'
 import { api } from './api'
 import Library from './Library'
 import Tutoring from './Tutoring'
@@ -16,6 +14,7 @@ import Administration from './Administration'
 import { useRows } from './useAcademic'
 import './academic.css'
 import './App.css'
+import './Forum.css'
 
 
 function App() {
@@ -128,45 +127,30 @@ function App() {
   const [categoria, setCategoria] = useState('Todas')
   const params = new URLSearchParams({scope,sort,...(community && {community:community.id})})
   const feed = useRows('academic/feed?'+params,auth.token,reloadKey)
-  const preguntas = feed.rows
-  const cargando = feed.loading && preguntas.length === 0
-  const error = feed.error
-
-  // Crear categorias con los datos reales
-  const categorias = [
-    'Todas',
-    ...new Set(
-      preguntas.filter(pregunta => pregunta.status === 'PUBLISHED')
-        .map(pregunta => pregunta.category || 'General')
-    ),
-  ]
-
-  // Filtrar publicaciones por categoria y busqueda
-  const preguntasFiltradas = preguntas.filter((pregunta) => {
-    const coincideCategoria =
-      categoria === 'Todas' ||
-      (pregunta.status === 'PUBLISHED' && (pregunta.category || 'General') === categoria)
-
-    const texto = `
-      ${pregunta.title || ''}
-      ${pregunta.content || ''}
-    `.toLowerCase()
-
-    const coincideBusqueda = texto.includes(
-      busqueda.trim().toLowerCase()
-    )
-
-    return coincideCategoria && coincideBusqueda
-  })
-
-  function formatearFecha(fecha) {
-    if (!fecha) return 'Sin fecha'
-
-    return new Date(fecha).toLocaleDateString('es-PE', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    })
+  const pageTitles = { foro: scope === 'FAVORITES' ? 'Favoritos' : 'Inicio', comunidades: 'Comunidades',
+    proyectos: 'Proyectos', avisos: 'Avisos', biblioteca: 'Biblioteca', tutorias: 'Tutorías',
+    reportes: 'Moderación', perfil: 'Mi perfil', admin: 'Administración' }
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [view, scope, community])
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const escape = e => { if (e.key === 'Escape') setSidebarOpen(false) }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [sidebarOpen])
+  const [directoryVersion, setDirectoryVersion] = useState(0)
+  function go(key) {
+    if (key === 'comunidades') setDirectoryVersion(version => version + 1)
+    setView(key)
+    if (key === 'foro') {
+      setScope('ALL')
+      setCategoria('Todas')
+      setBusqueda('')
+      setCommunity(null)
+      window.scrollTo(0, 0)
+    }
+    setSidebarOpen(false)
   }
 
   return (
@@ -174,7 +158,7 @@ function App() {
       {loadingShell && (
         <div className="loading-screen" role="status" aria-live="polite">
           <div className="loading-brand">
-            <div className="marca-icono">U</div>
+            <div className="marca-icono"><i className="bi bi-chat-left-text-fill" aria-hidden="true" /></div>
             <strong>Foro Académico UNTELS</strong>
           </div>
           <div className="loading-progress" aria-label="Cargando página">
@@ -188,31 +172,32 @@ function App() {
 
       <aside className={`sidebar ${sidebarOpen ? 'sidebar-abierta' : ''}`}>
         <div className="sidebar-brand">
-          <div className="marca-icono">U</div>
+          <div className="marca-icono"><i className="bi bi-chat-left-text-fill" aria-hidden="true" /></div>
           <div>
-            <strong>Foro Académico</strong>
-            <span>UNTELS</span>
+            <strong>Foro UNTELS</strong>
+            <span>Comunidad académica</span>
           </div>
           <button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)}
             aria-label="Cerrar navegación"><i className="bi bi-x-lg"></i></button>
         </div>
 
-        <nav className="sidebar-nav" aria-label="Navegacion principal">
+        <nav className="sidebar-nav" aria-label="Navegación principal">
+          <span className="nav-group">Explorar</span>
           {[
             ['foro','house-door','Inicio'],
             ['comunidades','people','Comunidades'],
             ['proyectos','briefcase','Proyectos'],
             ['biblioteca','book','Biblioteca'],
             ['tutorias','mortarboard','Tutorías'],
-            ...(auth.user?.role==='ADMIN' ? [['admin','sliders','Administración']] : [])
           ].map(([key,icon,label]) =>
             <button type="button" key={key}
-              className={`sidebar-link ${(key==='foro' ? view==='foro' && scope==='ALL' : view===key) || (key==='comunidades' && view==='comunidad')?'active':''}`}
-              onClick={()=>{setView(key==='comunidades'?'comunidad':key);if(key==='foro')setScope('ALL');setCommunity(null);setSidebarOpen(false)}}>
-              <i className={`bi bi-${icon}`} aria-hidden="true"></i>
+              className={'sidebar-link ' + (view === key && (key !== 'foro' || scope !== 'FAVORITES') ? 'active' : '')}
+              onClick={() => go(key)}>
+              <i className={'bi bi-' + icon} aria-hidden="true" />
               <span>{label}</span>
             </button>
           )}
+          {auth.token && <span className="nav-group">Mi espacio</span>}
           {auth.token && <button type="button" aria-label="Avisos"
             className={'sidebar-link ' + (view === 'avisos' ? 'active' : '')}
             onClick={() => { setView('avisos'); setSidebarOpen(false); updateNotices() }}>
@@ -226,6 +211,9 @@ function App() {
               <i className="bi bi-bookmark-fill" aria-hidden="true"></i>
               <span>Favoritos</span>
             </button>}
+          {['MODERATOR','ADMIN'].includes(auth.user?.role) && <span className="nav-group">Gestión</span>}
+          {auth.user?.role === 'ADMIN' && <button className={'sidebar-link ' + (view === 'admin' ? 'active' : '')}
+            onClick={() => go('admin')}><i className="bi bi-sliders" aria-hidden="true" />Administración</button>}
           {['MODERATOR','ADMIN'].includes(auth.user?.role) &&
             <button type="button" className={`sidebar-link ${view==='reportes'?'active':''}`}
               onClick={()=>{setView(view==='reportes'?'foro':'reportes');setSidebarOpen(false)}}>
@@ -234,13 +222,14 @@ function App() {
             </button>}
         </nav>
 
-        <div className="sidebar-categories">
-          <p>CATEGORÍAS</p>
-          {categorias.map(item =>
-            <button type="button" key={item}
-              className={`sidebar-category ${categoria===item?'active':''}`}
-              onClick={()=>{setCategoria(item);setView('foro');setSidebarOpen(false)}}>{item}</button>
-          )}
+        <div className="campus-mark" aria-hidden="true">
+          <svg viewBox="0 0 220 71" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+            <path d="M3 66h214M18 66V33h46V20l46-15 46 15v13h46v33M64 66V21h92v45M18 39h46m92 0h46M74 65V31h72v34M98 65V47h24v18M72 43h76"/>
+            {[28,40,52,168,180,192].map(x => <path key={x} d={'M'+x+' 46v6m0 5v6'} />)}
+            {[85,96,107,118,129,140].map(x => <path key={x} d={'M'+x+' 34v5'} />)}
+            <path d="M106 13h8m-4-4v8" stroke="#e9b854" />
+          </svg>
+          Universidad Nacional Tecnológica de Lima Sur
         </div>
       </aside>
 
@@ -249,8 +238,9 @@ function App() {
           <button type="button" className="mobile-menu" onClick={() => setSidebarOpen(true)}
             aria-label="Abrir navegación"><i className="bi bi-list"></i></button>
           <div className="topbar-title">
-            <span>Portal académico</span>
-            <strong>{view==='proyectos'?'Proyectos':view==='avisos'?'Avisos':view==='foro'?'Inicio':view==='comunidad'||view==='comunidades'?'Comunidades':view==='biblioteca'?'Biblioteca':view==='tutorias'?'Tutorías':view==='reportes'?'Moderación':view==='perfil'?'Mi perfil':'Administración'}</strong>
+            <i className="bi bi-house-door" aria-hidden="true" />
+            <span>UNTELS</span><i className="bi bi-chevron-right" aria-hidden="true" />
+            <strong>{pageTitles[view]}</strong>
           </div>
           <AuthPanel user={auth.user} onLogin={login} onLogout={logout}
             onProfile={() => setView(view === 'perfil' ? 'foro' : 'perfil')} />
@@ -269,165 +259,12 @@ function App() {
           : view === 'biblioteca' ? <Library key={auth.user?.id ?? 'guest'} auth={auth}/>
           : view === 'tutorias' ? <Tutoring key={auth.user?.id ?? 'guest'} auth={auth}/>
           : view === 'admin' && auth.user?.role==='ADMIN' ? <Administration token={auth.token}/>
-          : view === 'comunidad' ? (
-            <section className="vista-comunidad" aria-labelledby="titulo-comunidad">
-              <div className="bienvenida comunidad-hero">
-                <p className="subtitulo">COMUNIDAD UNIVERSITARIA UNTELS</p>
-                <h1 id="titulo-comunidad">Conecta, comparte y aprende.</h1>
-                <p>Encuentra espacios académicos y participa en conversaciones con la comunidad.</p>
-              </div>
-              <div className="comunidad-grid">
-                <button type="button" className="comunidad-card" onClick={() => setView('comunidades')}>
-                  <i className="bi bi-people-fill" aria-hidden="true"></i>
-                  <h2>Comunidades académicas</h2>
-                  <p>Explora comunidades por carrera, área de conocimiento y proyecto.</p>
-                  <span>Explorar comunidades <i className="bi bi-arrow-right" aria-hidden="true"></i></span>
-                </button>
-                <button type="button" className="comunidad-card" onClick={() => setView('foro')}>
-                  <i className="bi bi-chat-square-text-fill" aria-hidden="true"></i>
-                  <h2>Conversaciones abiertas</h2>
-                  <p>Comparte dudas, propuestas y respuestas entre estudiantes.</p>
-                  <span>Ir a conversaciones <i className="bi bi-arrow-right" aria-hidden="true"></i></span>
-                </button>
-                <button type="button" className="comunidad-card" onClick={() => setView('tutorias')}>
-                  <i className="bi bi-mortarboard-fill" aria-hidden="true"></i>
-                  <h2>Aprendizaje colaborativo</h2>
-                  <p>Encuentra tutorías y construye conocimiento con apoyo de la comunidad.</p>
-                  <span>Ver tutorías <i className="bi bi-arrow-right" aria-hidden="true"></i></span>
-                </button>
-              </div>
-            </section>
-          )
-          : view === 'comunidades' ? <Communities auth={auth} onFollowingChanged={refresh} onRead={c=>{setCommunity(c);setScope('ALL');setCategoria('Todas');setBusqueda('');setView('foro')}}/>
+          : view === 'comunidades' ? <Communities key={directoryVersion} onBack={() => setView('foro')} auth={auth} onFollowingChanged={refresh} onRead={c=>{setCommunity(c);setScope('ALL');setCategoria('Todas');setBusqueda('');setView('foro')}}/>
           : view === 'reportes' && auth.user ? <Moderation token={auth.token} onChanged={refresh} />
-          : <>
-          <div className="bienvenida">
-            <p className="subtitulo">
-              COMUNIDAD ACADÉMICA UNTELS
-            </p>
-            <h1>Aprendemos mejor juntos.</h1>
-            <p>
-              Un espacio para preguntar, compartir conocimientos
-              y resolver dudas académicas.
-            </p>
-          </div>
-
-
-          <CreatePostForm key={`${auth.user?.id ?? 'visitante'}-${community?.id ?? 'all'}`}
-            token={auth.token}
-            initialCommunityId={community?.id}
-            onCreated={refresh}
-          />
-
-
-          <div className="feed-controls">
-            <label>Orden<select value={sort} onChange={e=>setSort(e.target.value)}><option value="RECENT">Recientes</option><option value="FEATURED">Destacados</option></select></label>
-            {auth.token && <label>Ver publicaciones<select value={scope} onChange={e=>{setScope(e.target.value);setCommunity(null)}}>
-              <option value="ALL">Todas</option><option value="FOLLOWING">Mis comunidades</option><option value="FAVORITES">Mis favoritos</option>
-            </select></label>}
-            {community && <button onClick={()=>setCommunity(null)}>{community.name} · Quitar filtro</button>}
-          </div>{feedError && <p role="alert">{feedError}</p>}
-          <div className="buscador">
-            <input
-              type="search"
-              aria-label="Buscar publicaciones"
-              placeholder="Buscar preguntas o temas académicos..."
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-            />
-          </div>
-
-          <div className="titulo-seccion">
-            <div>
-              <h2>{sort==='FEATURED'?'Preguntas destacadas':'Preguntas recientes'}</h2>
-              <p>
-                Explora las conversaciones de nuestra comunidad.
-              </p>
-            </div>
-            <span className="contador">
-              {preguntasFiltradas.length} preguntas
-            </span>
-          </div>
-
-          <div className="lista-preguntas">
-            {cargando ? (
-              <div className="sin-resultados">
-                Cargando publicaciones...
-              </div>
-            ) : error ? (
-              <div className="sin-resultados">
-                {error}
-                <button onClick={refresh}>Reintentar carga</button>
-              </div>
-            ) : preguntasFiltradas.length === 0 ? (
-              <div className="sin-resultados">
-                {preguntas.length === 0
-                  ? 'Todavía no hay publicaciones en el foro.'
-                  : 'No encontramos preguntas con esos filtros.'}
-              </div>
-            ) : (
-              preguntasFiltradas.map((pregunta) => (
-                <article
-                  className="tarjeta-pregunta"
-                  key={pregunta.id}
-                >
-                  {pregunta.status==='PUBLISHED' && auth.token && <div className="acciones-superiores">
-                    <button className={`btn-favorito-icono ${pregunta.favorite?'activo':''}`}
-                      type="button"
-                      title={pregunta.favorite?'Quitar de favoritos':'Guardar en favoritos'}
-                      aria-label={pregunta.favorite?'Quitar de favoritos':'Guardar en favoritos'}
-                      disabled={feed.loading || Boolean(markingIds[pregunta.id])}
-                      onClick={()=>mark(pregunta.id,'favorite',!pregunta.favorite)}>
-                      <i className={`bi ${pregunta.favorite?'bi-bookmark-fill':'bi-bookmark'}`} aria-hidden="true"></i>
-                    </button>
-                    <ContentActions postId={pregunta.id} item={pregunta} userId={auth.user?.id} token={auth.token} onChange={refresh} />
-                  </div>}
-                  {pregunta.category && <span className="etiqueta-categoria">
-                    {pregunta.category || 'General'}
-                  </span>}
-
-                  {pregunta.communityName && <p>Comunidad: {pregunta.communityName}</p>}
-                  <h3>{pregunta.title}</h3>
-
-                  <p>{pregunta.content}</p>
-
-                  <div className="pie-pregunta">
-                    <span>
-                      {pregunta.authorName || (pregunta.authorId ? 'Usuario' : 'Autoría oculta')}
-                      {pregunta.institutionalBadge && <span className="affiliation">{pregunta.institutionalBadge}</span>}
-                    </span>
-
-                    <span>
-                      📅 {formatearFecha(pregunta.createdAt)}
-                    </span>
-                  </div>
-
-                  {pregunta.status==='PUBLISHED' && <div className="interacciones-publicacion">
-                    {auth.token && <button className={`btn-voto-icono ${pregunta.voted?'activo':''}`}
-                      type="button"
-                      title={pregunta.voted?'Voto registrado':'Votar como útil'}
-                      aria-label={pregunta.voted?'Voto registrado':'Votar como útil'}
-                      disabled={feed.loading || Boolean(markingIds[pregunta.id])}
-                      onClick={()=>mark(pregunta.id,'vote',!pregunta.voted)}>
-                      <i className="bi bi-hand-thumbs-up" aria-hidden="true"></i>
-                    </button>}
-                    <span className="contador-votos">{pregunta.votes} votos útiles</span>
-                  </div>}
-                  <PostComments key={auth.user?.id ?? 'visitante'} userId={auth.user?.id} withdrawn={pregunta.status === 'WITHDRAWN'} onThreadChange={refresh}
-                    postId={pregunta.id}
-                    token={auth.token}
-                  />
-
-                </article>
-              ))
-            )}
-          </div>
-
-          <p className="aviso-demo">
-            Publicaciones obtenidas desde Forum Service
-            y PostgreSQL.
-          </p>
-          </>}
+          : <ForumHome auth={auth} feed={feed} scope={scope} setScope={setScope} sort={sort} setSort={setSort}
+              community={community} setCommunity={setCommunity} query={busqueda} setQuery={setBusqueda}
+              category={categoria} setCategory={setCategoria} refresh={refresh} mark={mark}
+              markingIds={markingIds} feedError={feedError} />}
         </section>
 
         </main>
