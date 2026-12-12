@@ -153,21 +153,26 @@ and c.status='APPROVED' and s.active order by starts_at
 
     @PutMapping("/slots/{id}/reserve")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     public void reserve(
             @PathVariable long id,
             @RequestHeader(value = "Authorization", required = false) String header) {
         var user = access.user(header);
+        // Serialize attempts by this student even when the slots belong to different tutors.
+        db.queryForList("select pg_advisory_xact_lock(?)", user.id());
         AcademicAccess.changed(
                 db.update(
                         """
 update tutoring_slots t set student_id=?,student_email=? from credentials c join subjects s on c.subject_id=s.id
 where t.credential_id=c.id and c.status='APPROVED' and s.active and t.id=? and t.tutor_id<>?
 and t.starts_at>now() and t.student_id is null
+and not exists (select from tutoring_slots other where other.student_id=?
+                and other.starts_at<t.ends_at and other.ends_at>t.starts_at)
 """,
                         user.id(),
                         user.email(),
                         id,
-                        user.id()));
+                        user.id(), user.id()));
     }
 
     @GetMapping("/sessions")

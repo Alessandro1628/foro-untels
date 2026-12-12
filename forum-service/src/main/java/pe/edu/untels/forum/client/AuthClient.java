@@ -87,19 +87,18 @@ public class AuthClient {
         }
     }
 
-    public String getPublicName(Long userId) {
-        if (userId == null) return null;
+    public record Identity(Long id, String fullName, String institutionalBadge) {}
 
-        try {
-            AuthUserResponse user = restClient.get()
-                    .uri("/api/v1/auth/users/{id}", userId)
-                    .retrieve()
-                    .body(AuthUserResponse.class);
-            return user == null || user.fullName() == null || user.fullName().isBlank()
-                    ? null
-                    : user.fullName().trim();
-        } catch (RestClientException ex) {
-            return null;
+    public Identity publicIdentity(Long userId) {
+        if (userId != null) {
+            try {
+                var user = restClient.get().uri("/api/v1/auth/users/{id}", userId)
+                        .retrieve().body(Identity.class);
+                if (user != null) return user;
+            } catch (RestClientException ignored) {
+                // The thread remains readable when its author is unavailable.
+            }
         }
+        return new Identity(userId, null, null);
     }
 }

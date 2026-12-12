@@ -53,6 +53,15 @@ public class ResetDelivery {
         }
     }
 
+    public void sendVerification(String email, String token) {
+        mail.post().header("Authorization", "Bearer " + key)
+                .body(Map.of("from", sender, "to", List.of(email),
+                        "subject", "Verifica tu correo institucional · Foro UNTELS",
+                        "text", "Confirma tu correo en los próximos 20 minutos desde " + site
+                                + "/#verificar=" + token + "\nSi no lo solicitaste, ignora este mensaje."))
+                .retrieve().toBodilessEntity();
+    }
+
     @Scheduled(fixedDelayString = "${reset.poll-ms:3000}")
     @Transactional
     public void deliverNext() {

@@ -12,6 +12,7 @@ public record CommentResponse(
         Long authorId,
 
         String authorName,
+        String institutionalBadge,
 
         String content,
 

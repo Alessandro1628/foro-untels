@@ -114,8 +114,10 @@ public class AuthService {
         return profileOf(authenticatedUser(token));
     }
 
+    public record PublicProfile(Long id, String fullName, String institutionalBadge) {}
+
     @Transactional(readOnly = true)
-    public String getPublicName(Long userId) {
+    public PublicProfile getPublicProfile(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
@@ -128,7 +130,7 @@ public class AuthService {
                     "Usuario no encontrado"
             );
         }
-        return user.getFullName();
+        return new PublicProfile(user.getId(), user.getFullName(), user.institutionalBadge());
     }
 
     @Transactional
@@ -170,7 +172,8 @@ public class AuthService {
                 user.getEmail(),
                 user.getRole(),
                 user.getAcademicProgram(),
-                user.getBiography()
+                user.getBiography(),
+                user.institutionalBadge()
         );
     }
 }

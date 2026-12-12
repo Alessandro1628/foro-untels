@@ -17,13 +17,13 @@ public class User {
     @Column(name = "email", nullable = false, length = 255)
     private String email;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(updatable = false, name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
-    @Column(name = "role", nullable = false, length = 20)
+    @Column(updatable = false, name = "role", nullable = false, length = 20)
     private String role = "USER";
 
-    @Column(name = "enabled", nullable = false)
+    @Column(updatable = false, name = "enabled", nullable = false)
     private Boolean enabled = true;
 
     @Column(
@@ -33,6 +33,14 @@ public class User {
             updatable = false
     )
     private OffsetDateTime createdAt;
+
+    @Column(name = "institutional_verified", insertable = false, updatable = false)
+    private boolean institutionalVerified;
+
+    public String institutionalBadge() {
+        if (!institutionalVerified || !email.endsWith("@untels.edu.pe")) return null;
+        return email.matches("[0-9]+@untels[.]edu[.]pe") ? "Alumno UNTELS" : "Correo UNTELS verificado";
+    }
 
     public User() {
     }
@@ -91,7 +99,7 @@ public class User {
     private String biography;
 
     public String getAcademicProgram() { return academicProgram; }
-    @Column(name = "session_version")
+    @Column(updatable = false, name = "session_version")
     private int sessionVersion;
     public int getSessionVersion() { return sessionVersion; }
 
