@@ -2,6 +2,7 @@
 import json
 import os
 import secrets
+import time
 from urllib.error import HTTPError
 from urllib.request import Request, build_opener, ProxyHandler
 
@@ -127,6 +128,17 @@ def main():
         call("POST", comments, 201, dict(content="Referencia del tema", bookId=book["id"]), peer)
         citation = call("GET", comments, 200)[0]
         assert citation["bookId"] == book["id"] and citation["bookTitle"] == book["title"]
+        time.sleep(1.1)  # One Open Library request per second.
+        other = call("GET", books + "cuota", 200)
+        assert other == [dict(id="ol_OL42W", title="Cálculo integral", authors=["María Flores"], previewUrl=None)]
+        assert call("GET", books + "cuota", 200) == other
+        call("POST", comments, 201, dict(content="Otra fuente", bookId=other[0]["id"]), peer)
+        assert any(c["bookId"] == "ol_OL42W" and c["bookTitle"] == "Cálculo integral"
+                   for c in call("GET", comments, 200))
+        time.sleep(1.1)
+        call("POST", comments, 201, dict(content="Obra sin caché", bookId="ol_OL43W"), peer)
+        assert any(c["bookId"] == "ol_OL43W" and c["bookTitle"] == "Física"
+                   for c in call("GET", comments, 200))
         print("HU27 y HU37 · resultados, vacío, fallo temporal y referencia persistente con proveedor de prueba")
     print(f"{checks} respuestas HTTP verificadas")
 

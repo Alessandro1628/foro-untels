@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import ContentActions from './ContentActions'
 import BookPicker from './BookPicker'
+import { bookUrl } from './books'
 import './PostComments.css'
 
 function buildCommentTree(comments) {
@@ -33,7 +34,7 @@ function CommentItem({ comment, comments, postId, token, userId, withdrawn, onRe
         {parent && <p className="comentario-en-respuesta">En respuesta a {parent.authorName || 'Usuario'}</p>}
         <p>{comment.content}</p>
         {comment.bookId && (
-          <a href={'https://books.google.com/books?id=' + encodeURIComponent(comment.bookId)}
+          <a href={bookUrl(comment.bookId)}
             target="_blank" rel="noreferrer">{comment.bookTitle}</a>
         )}
         {token && !withdrawn && (
@@ -194,10 +195,11 @@ function PostComments({ postId, token, userId, withdrawn, onThreadChange }) {
           )
         }
 
+        if (respuesta.status === 429 && book) {
+          throw new Error('Espera un segundo y vuelve a enviar el comentario.')
+        }
         if (respuesta.status === 503) {
-          throw new Error(
-            'Auth Service no está disponible.'
-          )
+          throw new Error('No se pudo publicar el comentario en este momento. Vuelve a intentarlo.')
         }
 
         throw new Error(

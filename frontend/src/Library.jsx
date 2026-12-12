@@ -122,7 +122,7 @@ export default function Library({ auth }) {
       {!catalog.loading && !catalog.error && !catalog.rows.length && (
         <p>No hay materiales publicados para esta búsqueda.</p>
       )}
-      <h2>Libros de Google Books</h2>
+      <h2>Catálogo de libros</h2>
       <BookPicker book={book} onSelect={setBook} browse />
       {token && (
         <>

@@ -29,9 +29,12 @@ public class BooksClient {
 
     private final RestClient client;
     private final String key;
+    private final OpenLibraryClient fallback;
 
     public BooksClient(@Value("${books.base-url:https://www.googleapis.com/books/v1}") String base,
-                       @Value("${GOOGLE_BOOKS_API_KEY:}") String key) {
+                       @Value("${GOOGLE_BOOKS_API_KEY:}") String key,
+                       OpenLibraryClient fallback) {
+        this.fallback = fallback;
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(4));
         factory.setReadTimeout(Duration.ofSeconds(6));
@@ -48,13 +51,16 @@ public class BooksClient {
                 if (!key.isBlank()) b.queryParam("key", key);
                 return b.build(term.strip());
             }).retrieve().body(Results.class);
-            if (results == null) throw unavailable();
+            if (results == null) return fallback.search(term.strip());
             return results.items() == null ? List.of() : results.items().stream()
-                    .map(Volume::book).filter(java.util.Objects::nonNull).toList();
-        } catch (RestClientException e) { throw unavailable(); }
+                    .filter(java.util.Objects::nonNull).map(Volume::book).filter(java.util.Objects::nonNull).toList();
+        } catch (RestClientException e) {
+            return fallback.search(term.strip());
+        }
     }
 
     public Book resolve(String id) {
+        if (id.matches("ol_OL[0-9]{1,18}W")) return fallback.resolve(id);
         try {
             Volume volume = client.get().uri(b -> {
                 b.path("/volumes/{id}");
@@ -69,7 +75,7 @@ public class BooksClient {
         } catch (RestClientException e) { throw unavailable(); }
     }
 
-    private static ResponseStatusException unavailable() {
-        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Google Books no está disponible");
+    static ResponseStatusException unavailable() {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No se pudo consultar el catálogo de libros");
     }
 }

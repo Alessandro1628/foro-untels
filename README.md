@@ -28,7 +28,7 @@ Publicaciones, comentarios en hilo, favoritos, votos, comunidades, biblioteca, a
 
 ## Integraciones
 
-- Google Books permite buscar libros y guardar una referencia al publicar un comentario.
+- Al buscar libros se consulta primero Google Books. Si falla o se agota su cuota, Open Library recibe el título o autor buscado y la interfaz identifica la fuente. Una respuesta válida sin coincidencias no activa el respaldo. Las referencias de Open Library usan el prefijo `ol_` y enlazan a la obra, sin prometer una vista previa. El servidor conserva hasta 128 búsquedas de respaldo en memoria con una vigencia de 10 minutos y limita las peticiones a Open Library a una por segundo por instancia.
 - Forum invita a tutor y estudiante a un mismo evento de Google Calendar con Meet. La reserva se confirma en PostgreSQL. El envío al calendario se reintenta con el mismo identificador de evento.
 - Auth envía los enlaces de recuperación por Resend.
 
@@ -54,7 +54,7 @@ Los scripts admiten tanto bases nuevas como las tablas del MVP y se pueden volve
 
 **Moderación.** Las cuentas nuevas se registran como `USER`. La bandeja aparece para `MODERATOR` y `ADMIN`. Para la demostración usa una cuenta de prueba previamente autorizada con uno de esos roles en Auth. El perfil editable comprende nombre, carrera o especialidad y presentación. El administrador gestiona las acreditaciones desde Tutorías, los aportes desde Biblioteca y los permisos desde Administración.
 
-**Prueba local.** Con los dos servicios en ejecución y bases de ensayo, ejecuta `python3 tests/sprint_acceptance.py`. Crea cuentas y datos nuevos en cada ejecución. Para incluir la bandeja, configura `FORO_TEST_MOD_EMAIL` y `FORO_TEST_MOD_PASSWORD` de un moderador de pruebas. Para verificar Books con respuestas controladas, inicia `python3 tests/books_fixture.py`, arranca Forum con `BOOKS_BASE_URL=http://127.0.0.1:18090` y ejecuta las pruebas con `FORO_BOOKS_FIXTURE=1`. El doble de pruebas permite reproducir éxito, cero resultados y caída del proveedor. La comprobación con el proveedor real utiliza su URL predeterminada y la clave del proyecto.
+**Prueba local.** Con los dos servicios en ejecución y bases de ensayo, ejecuta `python3 tests/sprint_acceptance.py`. Crea cuentas y datos nuevos en cada ejecución. Para incluir la bandeja, configura `FORO_TEST_MOD_EMAIL` y `FORO_TEST_MOD_PASSWORD` de un moderador de pruebas. Para verificar Books con respuestas controladas, inicia `python3 tests/books_fixture.py`, arranca Forum con `BOOKS_BASE_URL=http://127.0.0.1:18090` y `OPENLIBRARY_BASE_URL=http://127.0.0.1:18090` y ejecuta las pruebas con `FORO_BOOKS_FIXTURE=1`. El doble de pruebas permite reproducir éxito, cero resultados y caída del proveedor. La comprobación con el proveedor real utiliza su URL predeterminada y la clave del proyecto.
 
 
 Para repetir el recorrido de interfaz, inicia el frontend y el servicio de libros de prueba. Con Python Playwright y Chromium instalados, ejecuta `python3 tests/browser_acceptance.py`. Puedes indicar el ejecutable con `CHROMIUM_PATH`. El recorrido usa sesiones de navegador independientes y comprueba que la respuesta de la segunda cuenta se conserva cuando el autor retira la consulta. Para las comprobaciones de compilación, ejecuta `sh mvnw verify` en cada servicio y `npm run lint` y `npm run build` en `frontend`.
@@ -70,7 +70,7 @@ Para repetir el recorrido de interfaz, inicia el frontend y el servicio de libro
 
 En bases de ensayo, usa un administrador ya autorizado y configura `FORO_TEST_ADMIN_EMAIL` y `FORO_TEST_ADMIN_PASSWORD` para el proceso de pruebas. El guion crea las demás cuentas. Ejecuta `python3 tests/books_fixture.py` y `python3 tests/provider_fixture.py` en procesos separados. El segundo proceso admite `FORO_TEST_CALENDAR_RETRY=1` para simular un evento creado con respuesta fallida.
 
-Para Auth apunta `RESET_MAIL_URL` a `http://127.0.0.1:18091/mail`, define un remitente de prueba, una clave ficticia y la URL local del frontend. Para Forum usa `BOOKS_BASE_URL=http://127.0.0.1:18090`, `CALENDAR_TOKEN_URL=http://127.0.0.1:18091/token` y `CALENDAR_API_URL=http://127.0.0.1:18091` con valores OAuth ficticios. En las pruebas establece `CALENDAR_POLL_MS=300` y `CALENDAR_RETRY_SECONDS=1`. Ejecuta `python3 tests/academic_acceptance.py` con los servicios en marcha. El guion verifica permisos, privacidad, revisión de materiales, reserva simultánea, invitaciones y recuperación de cuenta.
+Para Auth apunta `RESET_MAIL_URL` a `http://127.0.0.1:18091/mail`, define un remitente de prueba, una clave ficticia y la URL local del frontend. Para Forum usa `OPENLIBRARY_BASE_URL=http://127.0.0.1:18090`, `BOOKS_BASE_URL=http://127.0.0.1:18090`, `CALENDAR_TOKEN_URL=http://127.0.0.1:18091/token` y `CALENDAR_API_URL=http://127.0.0.1:18091` con valores OAuth ficticios. En las pruebas establece `CALENDAR_POLL_MS=300` y `CALENDAR_RETRY_SECONDS=1`. Ejecuta `python3 tests/academic_acceptance.py` con los servicios en marcha. El guion verifica permisos, privacidad, revisión de materiales, reserva simultánea, invitaciones y recuperación de cuenta.
 
 ### Verificación integrada del Sprint 4
 
