@@ -7,6 +7,7 @@ public record UserProfileResponse(
         String email,
         String role,
         String academicProgram,
-        String biography
+        String biography,
+        String institutionalBadge
 ) {
 }

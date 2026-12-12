@@ -74,13 +74,11 @@ and cm.withdrawn_at is null and cm.moderated_at is null))
                         ? " order by votes desc, p.created_at desc,p.id desc"
                         : " order by p.created_at desc,p.id desc";
         List<Map<String, Object>> rows = db.queryForList(query, args.toArray());
-        for (Map<String, Object> row : rows) {
-            Object authorId = row.get("authorId");
-            if (authorId != null) {
-                row.put("authorName", auth.getPublicName(((Number) authorId).longValue()));
-            } else {
-                row.put("authorName", null);
-            }
+        var identities = new HashMap<Long, AuthClient.Identity>();
+        for (var row : rows) {
+            var author = identities.computeIfAbsent((Long) row.get("authorId"), auth::publicIdentity);
+            row.put("authorName", author.fullName());
+            row.put("institutionalBadge", author.institutionalBadge());
         }
         return rows;
     }

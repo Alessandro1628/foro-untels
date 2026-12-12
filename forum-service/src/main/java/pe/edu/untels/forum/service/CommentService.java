@@ -41,10 +41,14 @@ public class CommentService {
     @Transactional(readOnly = true)
     public List<CommentResponse> getCommentsByPost(Long postId) {
         access.thread(postId, false);
+        var authors = new java.util.HashMap<Long, AuthClient.Identity>();
         return comments.findByPostIdAndStatusAndWithdrawnAtIsNullAndModeratedAtIsNullOrderByCreatedAtAscIdAsc(postId, "PUBLISHED")
-                .stream().map(c -> new CommentResponse(c.getId(), c.getPostId(), c.getAuthorId(),
-                        auth.getPublicName(c.getAuthorId()), c.getContent(),
-                        c.getStatus(), c.getCreatedAt(), c.getBookId(), c.getBookTitle(), c.getParentId())).toList();
+                .stream().map(c -> {
+                    var author = authors.computeIfAbsent(c.getAuthorId(), auth::publicIdentity);
+                    return new CommentResponse(c.getId(), c.getPostId(), c.getAuthorId(),
+                        author.fullName(), author.institutionalBadge(), c.getContent(),
+                        c.getStatus(), c.getCreatedAt(), c.getBookId(), c.getBookTitle(), c.getParentId());
+                }).toList();
     }
 
     @Transactional
